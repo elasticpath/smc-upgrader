@@ -86,8 +86,11 @@ public class MergeConflictResolver extends AbstractConflictResolver {
 	 * @return the explanation
 	 */
 	static String explainTheirs(final Change change) {
+		if (change.isDeletedOnBothSides()) {
+			return "deleted because both the target release and our branch deleted it.";
+		}
 		if (change.getTheirChangeType() == ChangeType.DELETED) {
-			return "deleted because the target release deleted it.";
+			return "deleted because the target release deleted it and our version matched a known platform version.";
 		}
 		final String action = resolvingTheirsDeletesFile(change) ? "deleted" : "replaced with theirs";
 		return action + " because its contents matched a known older platform version.";
