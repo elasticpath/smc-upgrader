@@ -123,6 +123,38 @@ class MergeConflictResolverTest {
 	}
 
 	@Test
+	void resolveMergeConflictsDeletesFileDeletedByThemOnlyWhenOurVersionIsKnown() {
+		final Map<String, IndexDiff.StageState> conflicts = new HashMap<>();
+		conflicts.put(PATH_1, IndexDiff.StageState.DELETED_BY_THEM);
+		conflicts.put(PATH_2, IndexDiff.StageState.DELETED_BY_THEM);
+		when(gitClient.getConflicts()).thenReturn(conflicts);
+
+		final Set<IndexEntry> indexStatusEntries = new HashSet<>();
+		indexStatusEntries.add(new IndexEntry(PATH_1, IndexEntry.Stage.OURS.ordinal(), UUID.randomUUID().toString()));
+		indexStatusEntries.add(new IndexEntry(PATH_2, IndexEntry.Stage.OURS.ordinal(), UUID.randomUUID().toString()));
+		when(gitClient.getStatusIndexEntries()).thenReturn(indexStatusEntries);
+
+		when(gitClient.getLatestCommitForPath(PATH_1)).thenReturn(localCommit1);
+		when(gitClient.getLatestCommitForPath(PATH_2)).thenReturn(localCommit2);
+		when(gitClient.getContentHashOfPathAtCommit(eq(PATH_1), same(localCommit1))).thenReturn(Optional.of(CONTENT_HASH_1));
+		when(gitClient.getContentHashOfPathAtCommit(eq(PATH_2), same(localCommit2))).thenReturn(Optional.of(CONTENT_HASH_2));
+
+		when(gitClient.getAllCommitsForPathInAllBranches(PATH_1, UPSTREAM_REMOTE_NAME)).thenReturn(List.of(remoteCommit1));
+		when(gitClient.getAllCommitsForPathInAllBranches(PATH_2, UPSTREAM_REMOTE_NAME)).thenReturn(List.of(remoteCommit2));
+		when(gitClient.getContentHashOfPathAtCommit(eq(PATH_1), same(remoteCommit1))).thenReturn(Optional.of(CONTENT_HASH_1));
+		when(gitClient.getContentHashOfPathAtCommit(eq(PATH_2), same(remoteCommit2))).thenReturn(Optional.of(CONTENT_HASH_3));
+
+		final UpgradeReport report = new UpgradeReport();
+		mergeConflictResolver.resolveMergeConflicts(UPSTREAM_REMOTE_NAME, report);
+
+		assertThat(resolvedWithOurs.get()).isZero();
+		assertThat(resolvedWithTheirs.get()).isEqualTo(1);
+		assertThat(report.getConflictResolutionFileChanges()).containsExactly(
+				"`" + PATH_1 + "`: deleted because the target release deleted it and our version matched a known platform version.");
+		assertThat(report.getConflictPassChangeCount()).isEqualTo(1);
+	}
+
+	@Test
 	void resolveMergeConflictsSkipsUpgraderFiles() {
 		final Map<String, IndexDiff.StageState> conflicts = new HashMap<>();
 		conflicts.put(Constants.PLAN_FILE_NAME, IndexDiff.StageState.BOTH_MODIFIED);
@@ -150,8 +182,12 @@ class MergeConflictResolverTest {
 		final Change deletedUpstream = new Change(PATH_1, ChangeType.DELETED, ChangeType.UPDATED, null, "ours", null);
 		final Change addedByUs = new Change(PATH_1, null, ChangeType.CREATED, null, "ours", null);
 		final Change bothAdded = new Change(PATH_1, ChangeType.CREATED, ChangeType.CREATED, "theirs", "ours", null);
+		final Change bothDeleted = new Change(PATH_1, ChangeType.DELETED, ChangeType.DELETED, null, null, null);
 
-		assertThat(MergeConflictResolver.explainTheirs(deletedUpstream)).isEqualTo("deleted because the target release deleted it.");
+		assertThat(MergeConflictResolver.explainTheirs(bothDeleted))
+				.isEqualTo("deleted because both the target release and our branch deleted it.");
+		assertThat(MergeConflictResolver.explainTheirs(deletedUpstream))
+				.isEqualTo("deleted because the target release deleted it and our version matched a known platform version.");
 		assertThat(MergeConflictResolver.explainTheirs(addedByUs))
 				.isEqualTo("deleted because its contents matched a known older platform version.");
 		assertThat(MergeConflictResolver.explainTheirs(bothAdded))

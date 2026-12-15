@@ -9,6 +9,8 @@ public class ConflictResolutionDeterminer {
 
 	/**
 	 * Determines the appropriate method of resolving a given conflict.
+	 * A file that both sides deleted is deleted. Otherwise, the upstream version, or the upstream deletion, is accepted only when our version
+	 * matches a version that Elastic Path shipped.
 	 *
 	 * @param change                             represents the conflict to resolve
 	 * @param safeToOverwrite                    a function that determines whether the path is safe to overwrite
@@ -18,7 +20,7 @@ public class ConflictResolutionDeterminer {
 	public ConflictResolutionStrategy determineResolution(final Change change,
 			final Supplier<Boolean> safeToOverwrite,
 			final Supplier<Boolean> fileContentsOursTheirsIdentical) {
-		if (change.getTheirChangeType() == ChangeType.DELETED) {
+		if (change.isDeletedOnBothSides()) {
 			return ConflictResolutionStrategy.ACCEPT_THEIRS;
 		}
 

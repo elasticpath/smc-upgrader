@@ -13,9 +13,23 @@ class ConflictResolutionDeterminerTest {
 	private final ConflictResolutionDeterminer conflictResolutionDeterminer = new ConflictResolutionDeterminer();
 
 	@Test
-	public void testTheirChangeAcceptedWhenTheirChangeIsDelete() {
-		final Change change = new Change(FILENAME, ChangeType.DELETED, ChangeType.UPDATED, HEX_SHA, HEX_SHA, null);
-		assertThat(conflictResolutionDeterminer.determineResolution(change, () -> true, () -> true))
+	public void testTheirChangeAcceptedWhenTheirChangeIsDeleteAndOurVersionExistsInUpstreamRepo() {
+		final Change change = new Change(FILENAME, ChangeType.DELETED, ChangeType.UPDATED, null, HEX_SHA, null);
+		assertThat(conflictResolutionDeterminer.determineResolution(change, () -> true, () -> false))
+				.isEqualTo(ConflictResolutionStrategy.ACCEPT_THEIRS);
+	}
+
+	@Test
+	public void testManualResolutionRequiredWhenTheirChangeIsDeleteAndOurVersionDoesNotExistInUpstreamRepo() {
+		final Change change = new Change(FILENAME, ChangeType.DELETED, ChangeType.UPDATED, null, HEX_SHA, null);
+		assertThat(conflictResolutionDeterminer.determineResolution(change, () -> false, () -> false))
+				.isEqualTo(ConflictResolutionStrategy.MANUAL_RESOLUTION_REQUIRED);
+	}
+
+	@Test
+	public void testTheirChangeAcceptedWhenBothChangesAreDelete() {
+		final Change change = new Change(FILENAME, ChangeType.DELETED, ChangeType.DELETED, null, null, null);
+		assertThat(conflictResolutionDeterminer.determineResolution(change, () -> false, () -> false))
 				.isEqualTo(ConflictResolutionStrategy.ACCEPT_THEIRS);
 	}
 

@@ -113,6 +113,15 @@ public class Change {
 		return this.ourChangeType != null && this.theirChangeType != null;
 	}
 
+	/**
+	 * Indicates whether both sides deleted the file.
+	 *
+	 * @return true if both sides deleted the file
+	 */
+	public boolean isDeletedOnBothSides() {
+		return this.ourChangeType == ChangeType.DELETED && this.theirChangeType == ChangeType.DELETED;
+	}
+
 	public String getPath() {
 		return path;
 	}
