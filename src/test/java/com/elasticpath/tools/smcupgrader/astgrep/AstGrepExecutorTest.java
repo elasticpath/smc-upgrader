@@ -123,7 +123,8 @@ class AstGrepExecutorTest {
 		// Changes left by an earlier run, which no recipe in this run touches.
 		editFile("earlier.txt", "earlier");
 		final Map<String, String[]> edits = new HashMap<>();
-		edits.put("a.yml", new String[]{"x.txt", "y.txt", Constants.JOURNAL_FILE_NAME});
+		edits.put("a.yml", new String[]{"x.txt", "y.txt", Constants.LEGACY_JOURNAL_FILE_NAME,
+				"smc-upgrader-journal/8.5.x-to-8.6.x/001-git-merge-from-8-5-x-to-8-6-x.md"});
 		edits.put("b.yml", new String[]{});
 		edits.put("c.yml", new String[]{"y.txt"});
 
@@ -324,6 +325,7 @@ class AstGrepExecutorTest {
 	 */
 	private void editFile(final String path, final String text) throws IOException {
 		final Path file = tempDir.toPath().resolve(path);
+		Files.createDirectories(file.getParent());
 		final String existing = Files.exists(file) ? Files.readString(file) : "";
 		Files.writeString(file, existing + text + "\n");
 		modifiedPaths.add(path);

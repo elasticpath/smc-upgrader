@@ -28,7 +28,7 @@ import com.elasticpath.tools.smcupgrader.astgrep.RecipeReport;
 import com.elasticpath.tools.smcupgrader.astgrep.RecipeReport.RecipeResult;
 
 /**
- * Writes the ast-grep recipe step section of the upgrade journal, with one file change group for each recipe.
+ * Writes a run of the ast-grep recipe step to the step's journal file, with one file change group for each recipe.
  */
 public class RecipeJournalWriter {
 	private final StepJournalWriter stepJournalWriter;
@@ -44,14 +44,16 @@ public class RecipeJournalWriter {
 	}
 
 	/**
-	 * Appends a section for the step. If the journal already has a section with the step title, appends a run subsection under it.
+	 * Appends a run section to the step's journal file.
 	 *
+	 * @param journalPath    the journal file path of the step, relative to the working directory
 	 * @param stepTitle      the step title
 	 * @param report         the report of what the step did, or null if the step failed
 	 * @param failureMessage the error message if the step failed, or null
 	 * @throws IOException if the journal cannot be read or written
 	 */
-	public void write(final String stepTitle, final RecipeReport report, final String failureMessage) throws IOException {
+	public void write(final String journalPath, final String stepTitle, final RecipeReport report, final String failureMessage)
+			throws IOException {
 		final Map<String, List<String>> groups = new LinkedHashMap<>();
 		if (report != null) {
 			for (RecipeResult result : report.getResults()) {
@@ -62,7 +64,7 @@ public class RecipeJournalWriter {
 				}
 			}
 		}
-		stepJournalWriter.write(stepTitle, goal(report), evidence(report, failureMessage), groups);
+		stepJournalWriter.write(journalPath, stepTitle, goal(report), evidence(report, failureMessage), groups);
 	}
 
 	private static String goal(final RecipeReport report) {

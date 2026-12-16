@@ -24,14 +24,11 @@ import java.nio.file.StandardOpenOption;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-import com.elasticpath.tools.smcupgrader.Constants;
-
 /**
- * Writes a tool-written step section of the upgrade journal, with the file changes in titled groups.
+ * Writes a run of a tool-written step to the step's journal file, with the file changes in titled groups.
  */
 public class StepJournalWriter {
 	private static final DateTimeFormatter RUN_TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
@@ -51,65 +48,41 @@ public class StepJournalWriter {
 	}
 
 	/**
-	 * Appends a section for the step. If the journal already has a section with the step title, appends a run subsection under it.
+	 * Appends a run section to the step's journal file. If the file does not exist, creates it and its parent folders,
+	 * and starts it with the step title as a level 1 heading.
 	 *
+	 * @param journalPath      the journal file path of the step, relative to the working directory
 	 * @param stepTitle        the step title
 	 * @param goal             the Goal text
 	 * @param evidence         the Evidence text
 	 * @param fileChangeGroups ordered map from group title to file change bullets; empty groups are not written
 	 * @throws IOException if the journal cannot be read or written
 	 */
-	public void write(final String stepTitle, final String goal, final String evidence,
+	public void write(final String journalPath, final String stepTitle, final String goal, final String evidence,
 			final Map<String, List<String>> fileChangeGroups) throws IOException {
-		final Path journal = workingDir.toPath().resolve(Constants.JOURNAL_FILE_NAME);
+		final Path journal = workingDir.toPath().resolve(journalPath);
+		Files.createDirectories(journal.getParent());
 		final String existing = Files.exists(journal) ? new String(Files.readAllBytes(journal), StandardCharsets.UTF_8) : "";
-		final boolean rerun = hasStepHeading(existing, stepTitle);
 
 		final StringBuilder section = new StringBuilder();
-		if (!existing.isEmpty()) {
+		if (existing.isEmpty()) {
+			section.append("# ").append(stepTitle).append("\n\n");
+		} else {
 			section.append(existing.endsWith("\n") ? "\n" : "\n\n");
 		}
-		final String subheading;
-		if (rerun) {
-			// A run subsection belongs under the step heading, so repeat the heading if another step's section came after it.
-			if (!lastStepHeadingIs(existing, stepTitle)) {
-				section.append("## ").append(stepTitle).append("\n\n");
-			}
-			section.append("### Run ").append(LocalDateTime.now(clock).format(RUN_TIMESTAMP)).append("\n\n");
-			subheading = "#### ";
-		} else {
-			section.append("## ").append(stepTitle).append("\n\n");
-			subheading = "### ";
-		}
-		final String groupHeading = "#" + subheading;
-
-		section.append(subheading).append("Goal\n\n").append(goal).append("\n\n");
-		section.append(subheading).append("Evidence\n\n").append(evidence).append("\n\n");
-		section.append(subheading).append("Decisions and file changes\n\n");
+		section.append("## Run ").append(LocalDateTime.now(clock).format(RUN_TIMESTAMP)).append("\n\n");
+		section.append("### Goal\n\n").append(goal).append("\n\n");
+		section.append("### Evidence\n\n").append(evidence).append("\n\n");
+		section.append("### Decisions and file changes\n\n");
 		final StringBuilder groups = new StringBuilder();
 		fileChangeGroups.forEach((title, changes) -> {
 			if (!changes.isEmpty()) {
-				groups.append(groups.length() == 0 ? "" : "\n").append(groupHeading).append(title).append("\n\n");
+				groups.append(groups.length() == 0 ? "" : "\n").append("#### ").append(title).append("\n\n");
 				changes.forEach(change -> groups.append("- ").append(change).append('\n'));
 			}
 		});
 		section.append(groups.length() == 0 ? "No files changed.\n" : groups);
 
 		Files.write(journal, section.toString().getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.APPEND);
-	}
-
-	private static boolean hasStepHeading(final String journal, final String stepTitle) {
-		final String heading = "## " + stepTitle;
-		return Arrays.stream(journal.split("\\r?\\n")).anyMatch(line -> line.trim().equals(heading));
-	}
-
-	private static boolean lastStepHeadingIs(final String journal, final String stepTitle) {
-		String lastHeading = null;
-		for (String line : journal.split("\\r?\\n")) {
-			if (line.startsWith("## ")) {
-				lastHeading = line.trim();
-			}
-		}
-		return ("## " + stepTitle).equals(lastHeading);
 	}
 }

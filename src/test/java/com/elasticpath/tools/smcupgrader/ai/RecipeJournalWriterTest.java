@@ -16,7 +16,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.elasticpath.tools.smcupgrader.Constants;
 import com.elasticpath.tools.smcupgrader.astgrep.RecipeReport;
 import com.elasticpath.tools.smcupgrader.astgrep.RecipeReport.RecipeResult;
 
@@ -25,6 +24,7 @@ import com.elasticpath.tools.smcupgrader.astgrep.RecipeReport.RecipeResult;
  */
 class RecipeJournalWriterTest {
 	private static final String TITLE = "Run automated upgrade recipes for 8.7.x";
+	private static final String JOURNAL_PATH = "smc-upgrader-journal/8.6.x-to-8.7.x/002-run-automated-upgrade-recipes-for-8-7-x.md";
 
 	@TempDir
 	File tempDir;
@@ -43,9 +43,11 @@ class RecipeJournalWriterTest {
 		report.addResult(new RecipeResult("8.7.x/rename-cache-bean.yml", 0, Arrays.asList("b/pom.xml", "a/Foo.java")));
 		report.addResult(new RecipeResult("8.7.x/unused.yml", 0, Collections.emptyList()));
 
-		writer.write(TITLE, report, null);
+		writer.write(JOURNAL_PATH, TITLE, report, null);
 
-		assertThat(readJournal()).isEqualTo("## Run automated upgrade recipes for 8.7.x\n"
+		assertThat(readJournal()).isEqualTo("# Run automated upgrade recipes for 8.7.x\n"
+				+ "\n"
+				+ "## Run 2026-11-06 14:32\n"
 				+ "\n"
 				+ "### Goal\n"
 				+ "\n"
@@ -70,7 +72,7 @@ class RecipeJournalWriterTest {
 		report.addResult(new RecipeResult("8.7.x/a.yml", 0, Collections.singletonList("pom.xml")));
 		report.addResult(new RecipeResult("8.8.x/b.yml", 0, Collections.singletonList("pom.xml")));
 
-		writer.write(TITLE, report, null);
+		writer.write(JOURNAL_PATH, TITLE, report, null);
 
 		assertThat(readJournal())
 				.contains("The recipes changed 1 file(s).")
@@ -83,7 +85,7 @@ class RecipeJournalWriterTest {
 		final RecipeReport report = new RecipeReport("8.7.x");
 		report.addResult(new RecipeResult("8.7.x/a.yml", 2, Collections.singletonList("pom.xml")));
 
-		writer.write(TITLE, report, null);
+		writer.write(JOURNAL_PATH, TITLE, report, null);
 
 		assertThat(readJournal())
 				.contains("Target version 8.7.x. 1 applicable recipe(s) ran. Recipe `8.7.x/a.yml` failed with exit code 2. "
@@ -96,7 +98,7 @@ class RecipeJournalWriterTest {
 		final RecipeReport report = new RecipeReport("8.7.x");
 		report.setSkipReason("ast-grep is not available on the PATH, so no recipes ran.");
 
-		writer.write(TITLE, report, null);
+		writer.write(JOURNAL_PATH, TITLE, report, null);
 
 		assertThat(readJournal())
 				.contains("### Evidence\n\nTarget version 8.7.x. ast-grep is not available on the PATH, so no recipes ran.\n")
@@ -105,7 +107,7 @@ class RecipeJournalWriterTest {
 
 	@Test
 	void failureIsRecordedInEvidence() throws IOException {
-		writer.write(TITLE, new RecipeReport("8.7.x"), "ast-grep execution interrupted");
+		writer.write(JOURNAL_PATH, TITLE, new RecipeReport("8.7.x"), "ast-grep execution interrupted");
 
 		assertThat(readJournal())
 				.contains("### Evidence\n\nTarget version 8.7.x. The recipe step failed: ast-grep execution interrupted\n")
@@ -113,20 +115,20 @@ class RecipeJournalWriterTest {
 	}
 
 	@Test
-	void rerunAddsRunSubsectionWithRecipeSubsectionsOneLevelLower() throws IOException {
+	void rerunAppendsRunWithRecipeSubsectionsAtSameLevel() throws IOException {
 		final RecipeReport report = new RecipeReport("8.7.x");
 		report.addResult(new RecipeResult("8.7.x/a.yml", 0, Collections.singletonList("pom.xml")));
-		writer.write(TITLE, report, null);
+		writer.write(JOURNAL_PATH, TITLE, report, null);
 		final String before = readJournal();
 
-		writer.write(TITLE, report, null);
+		writer.write(JOURNAL_PATH, TITLE, report, null);
 
 		assertThat(readJournal().substring(before.length()))
-				.startsWith("\n### Run 2026-11-06 14:32\n")
-				.endsWith("#### Decisions and file changes\n\n##### 8.7.x/a.yml\n\n- `pom.xml`: rewritten by this recipe.\n");
+				.startsWith("\n## Run 2026-11-06 14:32\n\n### Goal\n")
+				.endsWith("### Decisions and file changes\n\n#### 8.7.x/a.yml\n\n- `pom.xml`: rewritten by this recipe.\n");
 	}
 
 	private String readJournal() throws IOException {
-		return new String(Files.readAllBytes(tempDir.toPath().resolve(Constants.JOURNAL_FILE_NAME)), StandardCharsets.UTF_8);
+		return new String(Files.readAllBytes(tempDir.toPath().resolve(JOURNAL_PATH)), StandardCharsets.UTF_8);
 	}
 }

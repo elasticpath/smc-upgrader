@@ -17,7 +17,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.elasticpath.tools.smcupgrader.Constants;
 import com.elasticpath.tools.smcupgrader.UpgradeReport;
 
 /**
@@ -25,6 +24,7 @@ import com.elasticpath.tools.smcupgrader.UpgradeReport;
  */
 class MergeJournalWriterTest {
 	private static final String TITLE = "Git merge from 8.5.x to 8.6.x";
+	private static final String JOURNAL_PATH = "smc-upgrader-journal/8.5.x-to-8.6.x/001-git-merge-from-8-5-x-to-8-6-x.md";
 
 	@TempDir
 	File tempDir;
@@ -37,10 +37,12 @@ class MergeJournalWriterTest {
 	}
 
 	@Test
-	void writesSectionWithPhaseSubsectionsInOrder() throws IOException {
-		writer.write(TITLE, report(), null);
+	void writesRunWithPhaseSubsectionsInOrder() throws IOException {
+		writer.write(JOURNAL_PATH, TITLE, report(), null);
 
-		assertThat(readJournal()).isEqualTo("## Git merge from 8.5.x to 8.6.x\n"
+		assertThat(readJournal()).isEqualTo("# Git merge from 8.5.x to 8.6.x\n"
+				+ "\n"
+				+ "## Run 2026-11-06 14:32\n"
 				+ "\n"
 				+ "### Goal\n"
 				+ "\n"
@@ -75,7 +77,7 @@ class MergeJournalWriterTest {
 		report.setCurrentVersion("8.5.x");
 		report.addOutdatedPlatformFileChanges(Collections.singletonList(UpgradeReport.fileChange("c.txt", "out of date.")));
 
-		writer.write(TITLE, report, null);
+		writer.write(JOURNAL_PATH, TITLE, report, null);
 
 		assertThat(readJournal())
 				.endsWith("### Decisions and file changes\n\n#### Outdated platform files\n\n- `c.txt`: out of date.\n")
@@ -88,28 +90,28 @@ class MergeJournalWriterTest {
 		final UpgradeReport report = new UpgradeReport();
 		report.setCurrentVersion("8.5.x");
 
-		writer.write(TITLE, report, null);
+		writer.write(JOURNAL_PATH, TITLE, report, null);
 
 		assertThat(readJournal()).endsWith("### Decisions and file changes\n\nNo files changed.\n");
 	}
 
 	@Test
-	void rerunWritesPhaseSubsectionsUnderRun() throws IOException {
-		writer.write(TITLE, report(), null);
+	void rerunAppendsRunWithPhaseSubsectionsAtSameLevel() throws IOException {
+		writer.write(JOURNAL_PATH, TITLE, report(), null);
 		final String before = readJournal();
 
-		writer.write(TITLE, report(), null);
+		writer.write(JOURNAL_PATH, TITLE, report(), null);
 
 		assertThat(readJournal().substring(before.length()))
-				.startsWith("\n### Run 2026-11-06 14:32\n\n#### Goal\n")
-				.contains("#### Decisions and file changes\n\n##### Git merge\n")
-				.contains("\n##### Deterministic conflict resolution\n")
-				.contains("\n##### Outdated platform files\n");
+				.startsWith("\n## Run 2026-11-06 14:32\n\n### Goal\n")
+				.contains("### Decisions and file changes\n\n#### Git merge\n")
+				.contains("\n#### Deterministic conflict resolution\n")
+				.contains("\n#### Outdated platform files\n");
 	}
 
 	@Test
 	void failureIsRecordedInEvidence() throws IOException {
-		writer.write(TITLE, null, "No release branch for version 8.6.x found in remote repository.");
+		writer.write(JOURNAL_PATH, TITLE, null, "No release branch for version 8.6.x found in remote repository.");
 
 		assertThat(readJournal())
 				.contains("Merge the target release branch")
@@ -137,7 +139,7 @@ class MergeJournalWriterTest {
 	}
 
 	private Path journalPath() {
-		return tempDir.toPath().resolve(Constants.JOURNAL_FILE_NAME);
+		return tempDir.toPath().resolve(JOURNAL_PATH);
 	}
 
 	private String readJournal() throws IOException {

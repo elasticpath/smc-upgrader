@@ -52,11 +52,10 @@ public class AiPlanExecutor {
 	private static final Logger LOGGER = LoggerFactory.getLogger(AiPlanExecutor.class);
 
 	private static final String JOURNAL_INSTRUCTION_FORMAT = "Keep an upgrade log for code reviewers in the file %1$s in the "
-			+ "current directory. Create the file if it does not exist. Write the entries for this step in a section with the "
-			+ "heading \"## %2$s\". If that section already exists, add a subsection with the heading "
-			+ "\"### Run <current date and time>\" under it. "
-			+ "Use these subsection headings once each, in this order: Goal, Evidence, Assumptions, Decisions and file changes, "
-			+ "Open items for human review. Under a run subsection, use one heading level lower. "
+			+ "current directory. If the file does not exist, create it and its parent folders, and start it with the heading "
+			+ "\"# %2$s\". Add a section with the heading \"## Run <current date and time>\" at the end of the file. "
+			+ "Under that section, use these subsection headings at level 3, once each, in this order: Goal, Evidence, "
+			+ "Assumptions, Decisions and file changes, Open items for human review. "
 			+ "Under each heading, write one bullet per problem, numbered in the order you found it, for example "
 			+ "\"Problem 3: ep-cortex-repositories\". "
 			+ "For each problem, record the module, the exact error with file and line, the platform file you compared it with, "
@@ -67,7 +66,7 @@ public class AiPlanExecutor {
 			+ "Record every problem in full. Do not summarize earlier problems to shorten the section. "
 			+ "Write facts and conclusions, not a record of your thought process. "
 			+ "If there are no open items, write \"None\" under that heading. "
-			+ "Never edit or delete entries from other steps or earlier runs. "
+			+ "Never edit or delete earlier runs in this file, and never edit other files in " + Constants.JOURNAL_DIR_NAME + ". "
 			+ "Do not commit %1$s to Git.";
 
 	private final File workingDir;
@@ -183,6 +182,8 @@ public class AiPlanExecutor {
 			showMenu = false;
 		}
 
+		final String journalPath = StepJournalLocator.relativePath(plan, nextStep);
+
 		// Show next step info
 		LOGGER.info("Next step: {}", nextStep.getTitle());
 		LOGGER.info("  Tool: {}", nextStep.getTool());
@@ -201,7 +202,7 @@ public class AiPlanExecutor {
 			switch (choice.toUpperCase()) {
 				case "E":
 					// Execute the step
-					stepCompleted = executeStepByToolType(nextStep, skipPermissions);
+					stepCompleted = executeStepByToolType(nextStep, journalPath, skipPermissions);
 					break;
 
 				case "V":
@@ -232,7 +233,7 @@ public class AiPlanExecutor {
 			}
 		} else {
 			// Execute directly without menu
-			stepCompleted = executeStepByToolType(nextStep, skipPermissions);
+			stepCompleted = executeStepByToolType(nextStep, journalPath, skipPermissions);
 		}
 
 		// If step didn't auto-complete and commitAllChanges is true, ask the user
@@ -422,11 +423,13 @@ public class AiPlanExecutor {
 	 * Execute a step based on its tool type.
 	 *
 	 * @param step            the step to execute
+	 * @param journalPath     the journal file path of the step, relative to the working directory
 	 * @param skipPermissions whether to skip permission prompts for the CLI LLM
 	 * @return true if the step was completed successfully
 	 * @throws IOException if an error occurs
 	 */
-	private boolean executeStepByToolType(final AiPlanStep step, final boolean skipPermissions) throws IOException {
+	private boolean executeStepByToolType(final AiPlanStep step, final String journalPath, final boolean skipPermissions)
+			throws IOException {
 		ToolTypeEnum toolType = step.getTool();
 		if (toolType == null) {
 			LOGGER.error("No tool specified for step: {}", step.getTitle());
@@ -435,13 +438,13 @@ public class AiPlanExecutor {
 
 		switch (toolType) {
 			case SMC_UPGRADER:
-				return executeSmcUpgraderStep(step);
+				return executeSmcUpgraderStep(step, journalPath);
 			case LLM:
-				return executeLlmStep(step, skipPermissions);
+				return executeLlmStep(step, journalPath, skipPermissions);
 			case VALIDATION_ONLY:
 				return executeValidationOnlyStep(step);
 			case AST_GREP:
-				return executeAstGrepStep(step);
+				return executeAstGrepStep(step, journalPath);
 			default:
 				LOGGER.error("Unknown tool: {}", toolType);
 				return false;
@@ -451,11 +454,12 @@ public class AiPlanExecutor {
 	/**
 	 * Execute an smc-upgrader step.
 	 *
-	 * @param step the step to execute
+	 * @param step        the step to execute
+	 * @param journalPath the journal file path of the step, relative to the working directory
 	 * @return true if the step should be auto-marked complete
 	 * @throws IOException if an error occurs
 	 */
-	private boolean executeSmcUpgraderStep(final AiPlanStep step) throws IOException {
+	private boolean executeSmcUpgraderStep(final AiPlanStep step, final String journalPath) throws IOException {
 		LOGGER.info("Executing smc-upgrader step: {}", step.getTitle());
 
 		// Get target version from step
@@ -477,7 +481,7 @@ public class AiPlanExecutor {
 				);
 
 				LOGGER.info("Upgrade completed successfully.");
-				writeMergeJournal(step, report, null);
+				writeMergeJournal(journalPath, step, report, null);
 
 				// Run validation if specified
 				if (step.hasValidationCommand()) {
@@ -498,7 +502,7 @@ public class AiPlanExecutor {
 				}
 			} catch (RuntimeException e) {
 				LOGGER.error("Upgrade failed", e);
-				writeMergeJournal(step, null, e.getMessage() == null ? e.getClass().getName() : e.getMessage());
+				writeMergeJournal(journalPath, step, null, e.getMessage() == null ? e.getClass().getName() : e.getMessage());
 				LOGGER.warn("Step not marked as complete.");
 				LOGGER.warn("Please resolve the issue and run 'smc-upgrader --ai:continue' again.");
 				return false;
@@ -528,16 +532,17 @@ public class AiPlanExecutor {
 		}
 	}
 
-	private void writeMergeJournal(final AiPlanStep step, final UpgradeReport report, final String failureMessage) {
+	private void writeMergeJournal(final String journalPath, final AiPlanStep step, final UpgradeReport report,
+			final String failureMessage) {
 		try {
-			createMergeJournalWriter().write(step.getTitle(), report, failureMessage);
+			createMergeJournalWriter().write(journalPath, step.getTitle(), report, failureMessage);
 		} catch (IOException e) {
-			LOGGER.warn("Could not write the merge step to {}: {}", Constants.JOURNAL_FILE_NAME, e.getMessage());
+			LOGGER.warn("Could not write the merge step to {}: {}", journalPath, e.getMessage());
 		}
 	}
 
 	/**
-	 * Create the writer for the Git merge step section of the upgrade journal.
+	 * Create the writer for the Git merge step journal.
 	 *
 	 * @return the writer
 	 */
@@ -576,11 +581,12 @@ public class AiPlanExecutor {
 	/**
 	 * Execute an ast-grep recipe step. Delegates to {@link AstGrepExecutor}.
 	 *
-	 * @param step the step to execute
+	 * @param step        the step to execute
+	 * @param journalPath the journal file path of the step, relative to the working directory
 	 * @return true if recipes ran successfully (or no recipes found), false on failure
 	 * @throws IOException if an error occurs
 	 */
-	private boolean executeAstGrepStep(final AiPlanStep step) throws IOException {
+	private boolean executeAstGrepStep(final AiPlanStep step, final String journalPath) throws IOException {
 		String version = step.getVersion();
 		if (version == null || version.trim().isEmpty()) {
 			LOGGER.warn("No version specified for ast-grep step.");
@@ -591,23 +597,25 @@ public class AiPlanExecutor {
 		try {
 			report = createAstGrepExecutor().run(version);
 		} catch (IOException e) {
-			writeRecipeJournal(step, new RecipeReport(version), e.getMessage() == null ? e.getClass().getName() : e.getMessage());
+			writeRecipeJournal(journalPath, step, new RecipeReport(version),
+					e.getMessage() == null ? e.getClass().getName() : e.getMessage());
 			throw e;
 		}
-		writeRecipeJournal(step, report, null);
+		writeRecipeJournal(journalPath, step, report, null);
 		return report.isSuccess();
 	}
 
-	private void writeRecipeJournal(final AiPlanStep step, final RecipeReport report, final String failureMessage) {
+	private void writeRecipeJournal(final String journalPath, final AiPlanStep step, final RecipeReport report,
+			final String failureMessage) {
 		try {
-			createRecipeJournalWriter().write(step.getTitle(), report, failureMessage);
+			createRecipeJournalWriter().write(journalPath, step.getTitle(), report, failureMessage);
 		} catch (IOException e) {
-			LOGGER.warn("Could not write the recipe step to {}: {}", Constants.JOURNAL_FILE_NAME, e.getMessage());
+			LOGGER.warn("Could not write the recipe step to {}: {}", journalPath, e.getMessage());
 		}
 	}
 
 	/**
-	 * Create the writer for the ast-grep recipe step section of the upgrade journal.
+	 * Create the writer for the ast-grep recipe step journal.
 	 *
 	 * @return the writer
 	 */
@@ -634,11 +642,12 @@ public class AiPlanExecutor {
 	 * Execute an LLM step.
 	 *
 	 * @param step the step to execute
+	 * @param journalPath the journal file path of the step, relative to the working directory
 	 * @param skipPermissions indicates if the CLI LLM should be executed with the skip permissions parameter
 	 * @return false (LLM steps are never auto-completed, even on success)
 	 * @throws IOException if an error occurs
 	 */
-	private boolean executeLlmStep(final AiPlanStep step, final boolean skipPermissions) throws IOException {
+	private boolean executeLlmStep(final AiPlanStep step, final String journalPath, final boolean skipPermissions) throws IOException {
 		LOGGER.info("This step requires assistance from the configured CLI LLM.");
 		LOGGER.info("");
 
@@ -649,7 +658,7 @@ public class AiPlanExecutor {
 			if (step.hasValidationCommand()) {
 				fullPrompt += "\n\nValidation command: " + step.getValidationCommand();
 			}
-			fullPrompt += "\n\n" + buildJournalInstruction(step.getTitle());
+			fullPrompt += "\n\n" + buildJournalInstruction(journalPath, step.getTitle());
 
 			CliLlmInvoker llmInvoker = createCliLlmInvoker(skipPermissions);
 			boolean llmSuccess = llmInvoker.invoke(fullPrompt);
@@ -669,13 +678,14 @@ public class AiPlanExecutor {
 	}
 
 	/**
-	 * Build the instruction that tells the LLM to record its reasoning for a step in the upgrade journal.
+	 * Build the instruction that tells the LLM to record its reasoning for a step in the step's journal file.
 	 *
-	 * @param stepTitle the title of the step, used as the journal section heading
+	 * @param journalPath the journal file path of the step, relative to the working directory
+	 * @param stepTitle   the title of the step, used as the journal file heading
 	 * @return the journal instruction
 	 */
-	String buildJournalInstruction(final String stepTitle) {
-		return String.format(JOURNAL_INSTRUCTION_FORMAT, Constants.JOURNAL_FILE_NAME, stepTitle);
+	String buildJournalInstruction(final String journalPath, final String stepTitle) {
+		return String.format(JOURNAL_INSTRUCTION_FORMAT, journalPath, stepTitle);
 	}
 
 	/**
@@ -796,7 +806,7 @@ public class AiPlanExecutor {
 		gitClient.stageAll();
 
 		// Unstage the plan file - it should be committed separately.
-		// The journal file (Constants.JOURNAL_FILE_NAME) stays staged on purpose, so it is committed with the step changes.
+		// The step's journal file in Constants.JOURNAL_DIR_NAME stays staged on purpose, so it is committed with the step changes.
 		gitClient.unstage(Constants.PLAN_FILE_NAME);
 
 		// Commit all changes
