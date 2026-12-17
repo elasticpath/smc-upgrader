@@ -28,6 +28,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -52,6 +53,8 @@ import com.elasticpath.tools.smcupgrader.ai.config.ToolTypeEnum;
  * Tests for {@link AiPlanExecutor}.
  */
 class AiPlanExecutorTest {
+	private static final String MERGE_JOURNAL_PATH = "smc-upgrader-journal/8.6.x-to-8.7.x/001-git-merge-from-8-6-x-to-8-7-x.md";
+	private static final String RECIPES_JOURNAL_PATH = "smc-upgrader-journal/8.6.x-to-8.7.x/001-run-recipes.md";
 
 	@TempDir
 	File tempDir;
@@ -205,16 +208,21 @@ class AiPlanExecutorTest {
 		String prompt = captureLlmPrompt();
 		assertThat(prompt)
 				.startsWith("Test prompt")
-				.contains(Constants.JOURNAL_FILE_NAME)
-				.contains("## Resolve merge conflicts")
+				.contains("in the file smc-upgrader-journal/8.5.x-to-8.6.x/001-resolve-merge-conflicts.md in the current directory.")
+				.contains("start it with the heading \"# Resolve merge conflicts\".")
+				.contains("Add a section with the heading \"## Run <current date and time>\" at the end of the file.")
+				.contains("Never edit or delete earlier runs in this file, and never edit other files in smc-upgrader-journal.")
+				.contains("Do not commit smc-upgrader-journal/8.5.x-to-8.6.x/001-resolve-merge-conflicts.md to Git.")
 				.contains("Write facts and conclusions, not a record of your thought process.")
-				.contains("Use these subsection headings once each, in this order: Goal, Evidence, Assumptions, Decisions and file "
-						+ "changes, Open items for human review.")
+				.contains("use these subsection headings at level 3, once each, in this order: Goal, Evidence, Assumptions, "
+						+ "Decisions and file changes, Open items for human review.")
 				.contains("write one bullet per problem, numbered in the order you found it")
 				.contains("Insert each entry under the matching heading as soon as you make the change")
 				.contains("Never rewrite, merge, shorten or delete an entry after you write it, including at the end of the step.")
 				.contains("Do not summarize earlier problems to shorten the section.")
 				.contains("If there are no open items, write \"None\" under that heading.")
+				.doesNotContain("### Run")
+				.doesNotContain(Constants.LEGACY_JOURNAL_FILE_NAME)
 				.doesNotContain("theories")
 				.doesNotContain("before you make any other tool call")
 				.doesNotContain("Validation command:");
@@ -233,10 +241,11 @@ class AiPlanExecutorTest {
 		executor.executeNextStep();
 
 		String prompt = captureLlmPrompt();
+		String journalPath = "smc-upgrader-journal/8.5.x-to-8.6.x/001-resolve-unit-test-failures.md";
 		assertThat(prompt)
-				.contains(Constants.JOURNAL_FILE_NAME)
-				.contains("## Resolve unit test failures");
-		assertThat(prompt.indexOf(Constants.JOURNAL_FILE_NAME))
+				.contains(journalPath)
+				.contains("# Resolve unit test failures");
+		assertThat(prompt.indexOf(journalPath))
 				.isGreaterThan(prompt.indexOf("Validation command: exit 0"));
 	}
 
@@ -257,7 +266,7 @@ class AiPlanExecutorTest {
 
 		// The journal must be committed with the step changes: everything is staged and the journal is not unstaged
 		verify(gitClient).stageAll();
-		verify(gitClient, never()).unstage(Constants.JOURNAL_FILE_NAME);
+		verify(gitClient, never()).unstage("smc-upgrader-journal/8.5.x-to-8.6.x/001-step-1.md");
 
 		// Verify step was marked as complete
 		PlanDocument plan = readPlanFile();
@@ -409,7 +418,7 @@ class AiPlanExecutorTest {
 		step.setVersion("8.7.x");
 		step.setCommitAllChangesOnCompletion(false); // Don't prompt for completion
 
-		writePlanFile(Arrays.asList(step));
+		writePlanFile(Arrays.asList(step), "8.6.x", "8.7.x");
 
 		// No testChoice needed - step will auto-execute since it's "not started"
 		// The step should fail because it tries to execute the upgrade
@@ -419,8 +428,9 @@ class AiPlanExecutorTest {
 		boolean result = executor.executeNextStep();
 
 		assertThat(result).isTrue();
-		assertThat(readJournal())
-				.startsWith("## Git merge from 8.6.x to 8.7.x\n\n### Goal\n")
+		assertThat(readJournal(MERGE_JOURNAL_PATH))
+				.startsWith("# Git merge from 8.6.x to 8.7.x\n\n## Run ")
+				.contains("\n\n### Goal\n")
 				.contains("The merge step failed: ");
 	}
 
@@ -437,16 +447,17 @@ class AiPlanExecutorTest {
 
 		AiPlanStep step = createStep("Git merge from 8.6.x to 8.7.x", "smc-upgrader", "not started");
 		step.setVersion("8.7.x");
-		writePlanFile(Arrays.asList(step));
+		writePlanFile(Arrays.asList(step), "8.6.x", "8.7.x");
 
 		mergeExecutor.executeNextStep();
 
-		assertThat(readJournal())
-				.startsWith("## Git merge from 8.6.x to 8.7.x\n\n### Goal\n\nMerge the smc-upgrades/release/8.7.x branch")
+		assertThat(readJournal(MERGE_JOURNAL_PATH))
+				.startsWith("# Git merge from 8.6.x to 8.7.x\n\n## Run ")
+				.contains("### Goal\n\nMerge the smc-upgrades/release/8.7.x branch")
 				.contains("### Evidence\n\nCurrent version 8.6.x.")
 				.endsWith("### Decisions and file changes\n\n#### Git merge\n\n- `pom.xml`: replaced with theirs because it had no local changes.\n");
 		verify(gitClient).stageAll();
-		verify(gitClient, never()).unstage(Constants.JOURNAL_FILE_NAME);
+		verify(gitClient, never()).unstage(MERGE_JOURNAL_PATH);
 	}
 
 	@Test
@@ -570,7 +581,7 @@ class AiPlanExecutorTest {
 		step.setVersion("8.7.x");
 		step.setCommitAllChangesOnCompletion(false); // avoid the completion prompt
 
-		writePlanFile(Collections.singletonList(step));
+		writePlanFile(Collections.singletonList(step), "8.6.x", "8.7.x");
 
 		boolean result = executor.executeNextStep();
 
@@ -579,8 +590,9 @@ class AiPlanExecutorTest {
 		// Step should remain in progress (ast-grep not available → user must decide)
 		PlanDocument plan = readPlanFile();
 		assertThat(plan.getSteps().get(0).getStatus()).isEqualTo(StatusEnum.IN_PROGRESS);
-		assertThat(readJournal())
-				.startsWith("## Run recipes\n\n### Goal\n\nApply the ast-grep upgrade recipes for 8.7.x and later versions.\n")
+		assertThat(readJournal(RECIPES_JOURNAL_PATH))
+				.startsWith("# Run recipes\n\n## Run ")
+				.contains("### Goal\n\nApply the ast-grep upgrade recipes for 8.7.x and later versions.\n")
 				.contains("### Evidence\n\nTarget version 8.7.x. ast-grep is not available on the PATH, so no recipes ran.\n")
 				.endsWith("### Decisions and file changes\n\nNo files changed.\n");
 	}
@@ -591,7 +603,7 @@ class AiPlanExecutorTest {
 		AiPlanStep step = createStep("Run recipes", "ast-grep", "not started");
 		step.setVersion("8.7.x");
 
-		writePlanFile(Collections.singletonList(step));
+		writePlanFile(Collections.singletonList(step), "8.6.x", "8.7.x");
 
 		// Create executor where isAstGrepAvailable() returns true (unlike default test executor)
 		AiPlanExecutor astGrepAvailableExecutor = new AiPlanExecutor(tempDir, gitClient) {
@@ -618,7 +630,7 @@ class AiPlanExecutorTest {
 		// Step should be marked complete (no recipes dir → graceful skip)
 		PlanDocument plan = readPlanFile();
 		assertThat(plan.getSteps().get(0).getStatus()).isEqualTo(StatusEnum.COMPLETE);
-		assertThat(readJournal())
+		assertThat(readJournal(RECIPES_JOURNAL_PATH))
 				.contains("Target version 8.7.x. The upgrade/recipes directory does not exist, so no recipes ran.\n")
 				.endsWith("### Decisions and file changes\n\nNo files changed.\n");
 	}
@@ -627,7 +639,7 @@ class AiPlanExecutorTest {
 	void testExecuteNextStep_astGrepStep_writesRecipeChangesToJournalAndCommitsIt() throws IOException {
 		AiPlanStep step = createStep("Run recipes", "ast-grep", "not started");
 		step.setVersion("8.7.x");
-		writePlanFile(Collections.singletonList(step));
+		writePlanFile(Collections.singletonList(step), "8.6.x", "8.7.x");
 		RecipeReport report = new RecipeReport("8.7.x");
 		report.setSuccess(true);
 		report.addResult(new RecipeReport.RecipeResult("8.7.x/a.yml", 0, Arrays.asList("a.txt", "b.txt")));
@@ -637,12 +649,40 @@ class AiPlanExecutorTest {
 
 		assertThat(result).isTrue();
 		assertThat(readPlanFile().getSteps().get(0).getStatus()).isEqualTo(StatusEnum.COMPLETE);
-		assertThat(readJournal())
+		assertThat(readJournal(RECIPES_JOURNAL_PATH))
 				.contains("### Evidence\n\nTarget version 8.7.x. 2 applicable recipe(s) ran. The recipes changed 2 file(s).\n")
 				.endsWith("### Decisions and file changes\n\n#### 8.7.x/a.yml\n\n"
 						+ "- `a.txt`: rewritten by this recipe.\n- `b.txt`: rewritten by this recipe.\n");
 		verify(gitClient).stageAll();
-		verify(gitClient, never()).unstage(Constants.JOURNAL_FILE_NAME);
+		verify(gitClient, never()).unstage(RECIPES_JOURNAL_PATH);
+	}
+
+	@Test
+	void testExecuteNextStep_rerunAppendsToStepFileInItsTransitionAndKeepsLegacyJournal() throws IOException {
+		AiPlanStep merge86 = createStep("Git merge from 8.5.x to 8.6.x", "smc-upgrader", "complete");
+		merge86.setVersion("8.6.x");
+		AiPlanStep merge87 = createStep("Git merge from 8.6.x to 8.7.x", "smc-upgrader", "complete");
+		merge87.setVersion("8.7.x");
+		AiPlanStep recipes87 = createStep("Run recipes", "ast-grep", "in progress");
+		recipes87.setVersion("8.7.x");
+		recipes87.setCommitAllChangesOnCompletion(false);
+		writePlanFile(Arrays.asList(merge86, merge87, recipes87), "8.5.x", "8.7.x");
+		Path legacyJournal = tempDir.toPath().resolve(Constants.LEGACY_JOURNAL_FILE_NAME);
+		Files.write(legacyJournal, "## Git merge from 8.5.x to 8.6.x\n".getBytes(StandardCharsets.UTF_8));
+		RecipeReport report = new RecipeReport("8.7.x");
+		report.addResult(new RecipeReport.RecipeResult("8.7.x/a.yml", 1, Collections.singletonList("a.txt")));
+		AiPlanExecutor recipeExecutor = executorWithRecipeReport(report);
+
+		recipeExecutor.setTestChoice("E");
+		recipeExecutor.executeNextStep();
+		recipeExecutor.setTestChoice("E");
+		recipeExecutor.executeNextStep();
+
+		String journal = readJournal("smc-upgrader-journal/8.6.x-to-8.7.x/002-run-recipes.md");
+		assertThat(journal).startsWith("# Run recipes\n\n## Run ").containsOnlyOnce("# Run recipes\n");
+		assertThat(journal.lines().filter(line -> line.startsWith("## Run "))).hasSize(2);
+		assertThat(new String(Files.readAllBytes(legacyJournal), StandardCharsets.UTF_8)).isEqualTo("## Git merge from 8.5.x to 8.6.x\n");
+		assertThat(tempDir.toPath().resolve("smc-upgrader-journal/8.5.x-to-8.6.x")).doesNotExist();
 	}
 
 	@Test
@@ -650,14 +690,14 @@ class AiPlanExecutorTest {
 		AiPlanStep step = createStep("Run recipes", "ast-grep", "not started");
 		step.setVersion("8.7.x");
 		step.setCommitAllChangesOnCompletion(false); // avoid the completion prompt
-		writePlanFile(Collections.singletonList(step));
+		writePlanFile(Collections.singletonList(step), "8.6.x", "8.7.x");
 		RecipeReport report = new RecipeReport("8.7.x");
 		report.addResult(new RecipeReport.RecipeResult("8.7.x/a.yml", 1, Collections.singletonList("a.txt")));
 
 		executorWithRecipeReport(report).executeNextStep();
 
 		assertThat(readPlanFile().getSteps().get(0).getStatus()).isEqualTo(StatusEnum.IN_PROGRESS);
-		assertThat(readJournal())
+		assertThat(readJournal(RECIPES_JOURNAL_PATH))
 				.contains("Recipe `8.7.x/a.yml` failed with exit code 1.")
 				.endsWith("#### 8.7.x/a.yml\n\n- `a.txt`: rewritten by this recipe.\n");
 	}
@@ -667,7 +707,7 @@ class AiPlanExecutorTest {
 		AiPlanStep step = createStep("Run recipes", "ast-grep", "not started");
 		step.setVersion("8.7.x");
 		step.setCommitAllChangesOnCompletion(false);
-		writePlanFile(Collections.singletonList(step));
+		writePlanFile(Collections.singletonList(step), "8.6.x", "8.7.x");
 		AiPlanExecutor failingExecutor = new AiPlanExecutor(tempDir, gitClient) {
 			@Override
 			protected AstGrepExecutor createAstGrepExecutor() {
@@ -681,7 +721,7 @@ class AiPlanExecutorTest {
 		};
 
 		assertThatThrownBy(failingExecutor::executeNextStep).isInstanceOf(IOException.class);
-		assertThat(readJournal())
+		assertThat(readJournal(RECIPES_JOURNAL_PATH))
 				.contains("### Evidence\n\nTarget version 8.7.x. The recipe step failed: ast-grep execution interrupted\n");
 	}
 
@@ -810,7 +850,14 @@ class AiPlanExecutorTest {
 	 * Helper to write a plan file.
 	 */
 	private void writePlanFile(List<AiPlanStep> steps) throws IOException {
-		String markdown = MarkdownWriter.generateMarkdown(steps, "8.5.x", "8.6.x");
+		writePlanFile(steps, "8.5.x", "8.6.x");
+	}
+
+	/**
+	 * Helper to write a plan file with the given overall versions.
+	 */
+	private void writePlanFile(List<AiPlanStep> steps, String fromVersion, String toVersion) throws IOException {
+		String markdown = MarkdownWriter.generateMarkdown(steps, fromVersion, toVersion);
 		File planFile = new File(tempDir, "smc-upgrader-plan.md");
 		Files.write(planFile.toPath(), markdown.getBytes(StandardCharsets.UTF_8));
 	}
@@ -825,10 +872,10 @@ class AiPlanExecutorTest {
 	}
 
 	/**
-	 * Helper to read the journal file.
+	 * Helper to read a journal file.
 	 */
-	private String readJournal() throws IOException {
-		return new String(Files.readAllBytes(new File(tempDir, Constants.JOURNAL_FILE_NAME).toPath()), StandardCharsets.UTF_8);
+	private String readJournal(String journalPath) throws IOException {
+		return new String(Files.readAllBytes(tempDir.toPath().resolve(journalPath)), StandardCharsets.UTF_8);
 	}
 
 	/**

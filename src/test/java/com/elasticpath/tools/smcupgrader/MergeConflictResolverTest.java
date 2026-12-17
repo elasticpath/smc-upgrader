@@ -36,6 +36,7 @@ class MergeConflictResolverTest {
 	private static final String PATH_1 = "bill-of-materials/pom.xml";
 	private static final String PATH_2 = "commerce-engine/batch/ep-batch-processing/pom.xml";
 	private static final String PATH_3 = "extensions/maven/individual-settings.xml";
+	private static final String STEP_JOURNAL = "smc-upgrader-journal/8.5.x-to-8.6.x/001-git-merge-from-8-5-x-to-8-6-x.md";
 	private static final String CONTENT_HASH_1 = "contentHash1";
 	private static final String CONTENT_HASH_2 = "contentHash2";
 	private static final String CONTENT_HASH_3 = "contentHash3";
@@ -158,13 +159,15 @@ class MergeConflictResolverTest {
 	void resolveMergeConflictsSkipsUpgraderFiles() {
 		final Map<String, IndexDiff.StageState> conflicts = new HashMap<>();
 		conflicts.put(Constants.PLAN_FILE_NAME, IndexDiff.StageState.BOTH_MODIFIED);
-		conflicts.put(Constants.JOURNAL_FILE_NAME, IndexDiff.StageState.BOTH_MODIFIED);
+		conflicts.put(Constants.LEGACY_JOURNAL_FILE_NAME, IndexDiff.StageState.BOTH_MODIFIED);
+		conflicts.put(STEP_JOURNAL, IndexDiff.StageState.BOTH_MODIFIED);
 		when(gitClient.getConflicts()).thenReturn(conflicts);
 
 		final Set<IndexEntry> indexStatusEntries = new HashSet<>();
 		indexStatusEntries.add(new IndexEntry(Constants.PLAN_FILE_NAME, IndexEntry.Stage.THEIRS.ordinal(), UUID.randomUUID().toString()));
-		indexStatusEntries.add(new IndexEntry(Constants.JOURNAL_FILE_NAME, IndexEntry.Stage.THEIRS.ordinal(),
+		indexStatusEntries.add(new IndexEntry(Constants.LEGACY_JOURNAL_FILE_NAME, IndexEntry.Stage.THEIRS.ordinal(),
 				UUID.randomUUID().toString()));
+		indexStatusEntries.add(new IndexEntry(STEP_JOURNAL, IndexEntry.Stage.THEIRS.ordinal(), UUID.randomUUID().toString()));
 		when(gitClient.getStatusIndexEntries()).thenReturn(indexStatusEntries);
 
 		final UpgradeReport report = new UpgradeReport();

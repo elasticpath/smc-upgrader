@@ -193,7 +193,7 @@ Typical workflow:
 smc-upgrader --ai:start 8.7.x   # generate and commit smc-upgrader-plan.md
 # review and edit smc-upgrader-plan.md
 smc-upgrader --ai:continue      # run the next step; repeat until all steps are complete
-# read the diff of each step commit with its section in smc-upgrader-journal.md
+# read the diff of each step commit with its file in smc-upgrader-journal/
 ```
 
 ## AI Assist Start
@@ -283,15 +283,34 @@ You can then run `smc-upgrader --ai:continue` again to continue the current step
 
 ## Upgrade journal
 
-Each LLM step writes a log for code reviewers in `smc-upgrader-journal.md`, in the root of the codebase, next to `smc-upgrader-plan.md`. The file has one section per LLM step, titled with the step title. A section records the goal, the facts in the code that support each change, and the assumptions that a reviewer must check. It also records each decision with the rejected alternatives, each changed file with the reason, and open items for human review. Each section uses the same subsection headings: Goal, Evidence, Assumptions, Decisions and file changes, and Open items for human review. If a step leaves no open items, that subsection says "None".
+Each LLM step, Git merge step and ast-grep recipe step writes a log for code reviewers in the `smc-upgrader-journal` folder, in the root of the codebase, next to `smc-upgrader-plan.md`. The folder has one subfolder for each version transition in the plan, named `<from>-to-<to>`, for example `8.5.x-to-8.6.x`. A patch consumption plan has a subfolder such as `8.7.x-to-8.7.x`. Each subfolder has one Markdown file for each step of that transition that ran. The file name is the position of the step in that transition, from `001`, then the step title in lowercase with each run of other characters replaced by `-`. A listing of a subfolder shows the steps in the order of the plan.
 
-Under each heading, the LLM writes one numbered bullet per problem, in the order it found the problems. For each problem, it records the module, the exact error, the platform file it compared, the fix, and the rejected alternatives. The LLM adds each entry under the matching heading after it makes the change. It never rewrites or shortens an entry, so a long step can produce a long section. If you run a step again with `E`, the LLM adds a new dated run under that step's section.
+```
+smc-upgrader-journal/
+  8.5.x-to-8.6.x/
+    001-git-merge-from-8-5-x-to-8-6-x.md
+    005-resolve-all-compilation-issues.md
+  8.6.x-to-8.7.x/
+    001-git-merge-from-8-6-x-to-8-7-x.md
+```
 
-The Git merge step writes its own section, with the Goal, Evidence, and Decisions and file changes headings. Under Decisions and file changes, the files are in one subsection for each phase of the step, in this order: Git merge, Deterministic conflict resolution, and Outdated platform files. Each subsection lists the files that its phase changed, with the reason. For example, if a file had no local changes, the merge replaces it with the upstream version. If local and upstream changes overlap, Git adds conflict markers to the file. A file that the merge left in conflict and that a later phase resolved appears in both subsections. If a phase changed no files, its subsection is not written. On a large upgrade, this section can list thousands of files.
+Each file starts with the step title as a level 1 heading. Each run of the step, including the first, adds a section with the heading `## Run <date and time>` at the end of the file. If you run a step again with `E`, the new run goes into the same file, after the earlier runs.
 
-The ast-grep recipe step also writes its own section, with the same headings. The Evidence gives the target version, the number of applicable recipes, each failed recipe with its exit code, and the number of changed files. If no recipes ran, for example because ast-grep is not on the PATH, the Evidence gives the reason. Under Decisions and file changes, there is one subsection for each recipe that changed files, in the order that the recipes ran. The subsection title is the recipe path relative to `upgrade/recipes`, for example `8.7.x/rename-cache-bean.yml`. If two recipes change the same file, the file appears under both recipes. If you run the step again with `E`, the section lists only the files that each recipe changed in the new run.
+The file name comes from the plan at the time of the run. After a step runs, if you add, remove or reorder the steps before it in the same version transition, or change the title of the step, the next run of that step goes into a new file. For example, the new run goes into `006-resolve-all-compilation-issues.md` instead of `005-resolve-all-compilation-issues.md`. The earlier file stays in place, so read both files.
 
-When you mark a step complete, the tool commits the journal with that step's code changes. Read the journal section of each step with the diff of its commit.
+If you consume the latest patches again later on the same version, the new plan uses the same subfolder, for example `8.7.x-to-8.7.x`. A step with the same position and title as before adds its runs to the existing file. Use the date and time in each `## Run` heading to tell the runs apart.
+
+A run of an LLM step records the goal, the facts in the code that support each change, and the assumptions that a reviewer must check. It also records each decision with the rejected alternatives, each changed file with the reason, and open items for human review. Each run uses the same level 3 subsection headings: Goal, Evidence, Assumptions, Decisions and file changes, and Open items for human review. If a step leaves no open items, that subsection says "None".
+
+Under each heading, the LLM writes one numbered bullet per problem, in the order it found the problems. For each problem, it records the module, the exact error, the platform file it compared, the fix, and the rejected alternatives. The LLM adds each entry under the matching heading after it makes the change. It never rewrites or shortens an entry, so a long step can produce a long run.
+
+A run of the Git merge step has the Goal, Evidence, and Decisions and file changes headings. Under Decisions and file changes, the files are in one level 4 subsection for each phase of the step, in this order: Git merge, Deterministic conflict resolution, and Outdated platform files. Each subsection lists the files that its phase changed, with the reason. For example, if a file had no local changes, the merge replaces it with the upstream version. If local and upstream changes overlap, Git adds conflict markers to the file. A file that the merge left in conflict and that a later phase resolved appears in both subsections. If a phase changed no files, its subsection is not written. On a large upgrade, a run of this step can list thousands of files.
+
+A run of the ast-grep recipe step has the same headings. The Evidence gives the target version, the number of applicable recipes, each failed recipe with its exit code, and the number of changed files. If no recipes ran, for example because ast-grep is not on the PATH, the Evidence gives the reason. Under Decisions and file changes, there is one level 4 subsection for each recipe that changed files, in the order that the recipes ran. The subsection title is the recipe path relative to `upgrade/recipes`, for example `8.7.x/rename-cache-bean.yml`. If two recipes change the same file, the file appears under both recipes. If you run the step again with `E`, the new run lists only the files that each recipe changed in that run.
+
+When you mark a step complete, the tool commits the step's journal file with that step's code changes. Read the journal file of each step with the diff of its commit. Git merges, conflict resolution and ast-grep recipes never change the journal files.
+
+If an upgrade of the codebase started with an earlier version of smc-upgrader, the single journal file `smc-upgrader-journal.md` stays in place as history. The tool does not change it, and new runs write to the `smc-upgrader-journal` folder.
 
 # Standard Mode Usage
 

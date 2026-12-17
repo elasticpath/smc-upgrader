@@ -23,18 +23,23 @@ public final class Constants {
 	public static final String PLAN_FILE_NAME = "smc-upgrader-plan.md";
 
 	/**
-	 * The file name for the upgrade journal, which LLM steps use to record their reasoning.
+	 * The folder name for the upgrade journal, which holds one file for each step that ran.
 	 */
-	public static final String JOURNAL_FILE_NAME = "smc-upgrader-journal.md";
+	public static final String JOURNAL_DIR_NAME = "smc-upgrader-journal";
+
+	/**
+	 * The file name of the single-file upgrade journal that earlier versions of the tool wrote.
+	 */
+	public static final String LEGACY_JOURNAL_FILE_NAME = "smc-upgrader-journal.md";
 
 	/**
 	 * Determines whether a path is a file that smc-upgrader writes in the codebase being upgraded.
 	 *
-	 * @param path the repository-relative path
-	 * @return true if the path is the plan file or the journal file
+	 * @param path the repository-relative path, with / separators
+	 * @return true if the path is the plan file, the legacy journal file or a file in the journal folder
 	 */
 	public static boolean isUpgraderFile(final String path) {
-		return PLAN_FILE_NAME.equals(path) || JOURNAL_FILE_NAME.equals(path);
+		return PLAN_FILE_NAME.equals(path) || LEGACY_JOURNAL_FILE_NAME.equals(path) || path.startsWith(JOURNAL_DIR_NAME + "/");
 	}
 
 	private Constants() {

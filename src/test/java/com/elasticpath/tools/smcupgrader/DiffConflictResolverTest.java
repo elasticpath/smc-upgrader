@@ -106,7 +106,8 @@ class DiffConflictResolverTest {
 	void resolveDiffConflictsSkipsUpgraderFiles() {
 		final Ref releaseBranch = mock(Ref.class);
 		when(gitClient.getReleaseBranch(UPSTREAM_REMOTE_NAME, VERSION)).thenReturn(releaseBranch);
-		final List<DiffEntry> diffs = Arrays.asList(modifiedDiff(Constants.PLAN_FILE_NAME), modifiedDiff(Constants.JOURNAL_FILE_NAME));
+		final List<DiffEntry> diffs = Arrays.asList(modifiedDiff(Constants.PLAN_FILE_NAME),
+				modifiedDiff(Constants.LEGACY_JOURNAL_FILE_NAME), modifiedDiff("smc-upgrader-journal/8.5.x-to-8.6.x/001-git-merge-from-8-5-x-to-8-6-x.md"));
 		when(gitClient.getDiff(releaseBranch)).thenReturn(diffs);
 
 		final UpgradeReport report = new UpgradeReport();

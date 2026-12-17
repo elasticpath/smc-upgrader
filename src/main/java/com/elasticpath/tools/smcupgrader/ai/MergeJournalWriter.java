@@ -25,7 +25,7 @@ import java.util.Map;
 import com.elasticpath.tools.smcupgrader.UpgradeReport;
 
 /**
- * Writes the Git merge step section of the upgrade journal, with one file change group for each merge phase.
+ * Writes a run of the Git merge step to the step's journal file, with one file change group for each merge phase.
  */
 public class MergeJournalWriter {
 	private final StepJournalWriter stepJournalWriter;
@@ -41,21 +41,23 @@ public class MergeJournalWriter {
 	}
 
 	/**
-	 * Appends a section for the step. If the journal already has a section with the step title, appends a run subsection under it.
+	 * Appends a run section to the step's journal file.
 	 *
+	 * @param journalPath    the journal file path of the step, relative to the working directory
 	 * @param stepTitle      the step title
 	 * @param report         the report of what the step did, or null if the step failed
 	 * @param failureMessage the error message if the step failed, or null
 	 * @throws IOException if the journal cannot be read or written
 	 */
-	public void write(final String stepTitle, final UpgradeReport report, final String failureMessage) throws IOException {
+	public void write(final String journalPath, final String stepTitle, final UpgradeReport report, final String failureMessage)
+			throws IOException {
 		final Map<String, List<String>> groups = new LinkedHashMap<>();
 		if (report != null) {
 			groups.put("Git merge", report.getMergeFileChanges());
 			groups.put("Deterministic conflict resolution", report.getConflictResolutionFileChanges());
 			groups.put("Outdated platform files", report.getOutdatedPlatformFileChanges());
 		}
-		stepJournalWriter.write(stepTitle, goal(report), evidence(report, failureMessage), groups);
+		stepJournalWriter.write(journalPath, stepTitle, goal(report), evidence(report, failureMessage), groups);
 	}
 
 	private static String goal(final UpgradeReport report) {

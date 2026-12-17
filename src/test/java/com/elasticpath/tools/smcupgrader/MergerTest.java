@@ -26,6 +26,7 @@ class MergerTest {
 	private static final String REMOTE = "smc-upgrades";
 	private static final String VERSION = "8.6.x";
 	private static final String BASE_LINES = "1\n2\n3\n4\n5\n6\n7\n8\n";
+	private static final String STEP_JOURNAL = "smc-upgrader-journal/8.5.x-to-8.6.x/001-git-merge-from-8-5-x-to-8-6-x.md";
 
 	@TempDir
 	File repoDir;
@@ -46,7 +47,8 @@ class MergerTest {
 		writeFile("conflict.txt", "base");
 		writeFile("deleted.txt", "base");
 		writeFile("local-only.txt", "base");
-		writeFile(Constants.JOURNAL_FILE_NAME, "base");
+		writeFile(Constants.LEGACY_JOURNAL_FILE_NAME, "base");
+		writeFile(STEP_JOURNAL, "base");
 		commitAll("base");
 		final String mainBranch = git.getRepository().getBranch();
 
@@ -55,7 +57,9 @@ class MergerTest {
 		writeFile("combined.txt", BASE_LINES.replace("8\n", "8 upstream\n"));
 		writeFile("conflict.txt", "upstream");
 		writeFile("added.txt", "upstream");
-		writeFile(Constants.JOURNAL_FILE_NAME, "upstream");
+		writeFile(Constants.LEGACY_JOURNAL_FILE_NAME, "upstream");
+		writeFile(STEP_JOURNAL, "upstream");
+		writeFile("smc-upgrader-journal/8.5.x-to-8.6.x/002-resolve-all-compilation-issues.md", "upstream");
 		Files.delete(new File(repoDir, "deleted.txt").toPath());
 		git.rm().addFilepattern("deleted.txt").call();
 		final RevCommit upstream = commitAll("upstream");
@@ -65,7 +69,8 @@ class MergerTest {
 		writeFile("combined.txt", BASE_LINES.replace("1\n", "1 local\n"));
 		writeFile("conflict.txt", "local");
 		writeFile("local-only.txt", "local");
-		writeFile(Constants.JOURNAL_FILE_NAME, "local");
+		writeFile(Constants.LEGACY_JOURNAL_FILE_NAME, "local");
+		writeFile(STEP_JOURNAL, "local");
 		commitAll("local");
 
 		final UpgradeReport report = new UpgradeReport();
@@ -105,6 +110,8 @@ class MergerTest {
 	}
 
 	private void writeFile(final String path, final String content) throws IOException {
-		Files.write(new File(repoDir, path).toPath(), content.getBytes(StandardCharsets.UTF_8));
+		final File file = new File(repoDir, path);
+		Files.createDirectories(file.getParentFile().toPath());
+		Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
 	}
 }
