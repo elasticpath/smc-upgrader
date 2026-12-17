@@ -296,6 +296,10 @@ smc-upgrader-journal/
 
 Each file starts with the step title as a level 1 heading. Each run of the step, including the first, adds a section with the heading `## Run <date and time>` at the end of the file. If you run a step again with `E`, the new run goes into the same file, after the earlier runs.
 
+The file name comes from the plan at the time of the run. After a step runs, if you add, remove or reorder the steps before it in the same version transition, or change the title of the step, the next run of that step goes into a new file. For example, the new run goes into `006-resolve-all-compilation-issues.md` instead of `005-resolve-all-compilation-issues.md`. The earlier file stays in place, so read both files.
+
+If you consume the latest patches again later on the same version, the new plan uses the same subfolder, for example `8.7.x-to-8.7.x`. A step with the same position and title as before adds its runs to the existing file. Use the date and time in each `## Run` heading to tell the runs apart.
+
 A run of an LLM step records the goal, the facts in the code that support each change, and the assumptions that a reviewer must check. It also records each decision with the rejected alternatives, each changed file with the reason, and open items for human review. Each run uses the same level 3 subsection headings: Goal, Evidence, Assumptions, Decisions and file changes, and Open items for human review. If a step leaves no open items, that subsection says "None".
 
 Under each heading, the LLM writes one numbered bullet per problem, in the order it found the problems. For each problem, it records the module, the exact error, the platform file it compared, the fix, and the rejected alternatives. The LLM adds each entry under the matching heading after it makes the change. It never rewrites or shortens an entry, so a long step can produce a long run.
