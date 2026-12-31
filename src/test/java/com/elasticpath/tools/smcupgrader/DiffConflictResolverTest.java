@@ -98,7 +98,7 @@ class DiffConflictResolverTest {
 				.as("Conflicts resolved with theirs doesn't match expectation")
 				.isEqualTo(1);
 		assertThat(report.getOutdatedPlatformFileChanges()).containsExactly("`" + PATH_1 + "`: replaced with theirs because it was out of date and "
-				+ "matched a known older platform version, even though it had no conflict.");
+				+ "matched a known older platform version, even though it had no conflict. (D-REPLACE)");
 		assertThat(report.getDiffPassChangeCount()).isEqualTo(1);
 	}
 
@@ -133,8 +133,16 @@ class DiffConflictResolverTest {
 	void explainTheirsDescribesDeletionsAndRestores() {
 		final Change missingUpstream = new Change(PATH_1, ChangeType.DELETED, null, null, SHA_2, null);
 		final Change missingLocally = new Change(PATH_1, ChangeType.CREATED, null, SHA_1, null, null);
+		final Change outdated = new Change(PATH_1, ChangeType.UPDATED, null, SHA_1, SHA_2, null);
 
-		assertThat(DiffConflictResolver.explainTheirs(missingUpstream)).startsWith("deleted because it was out of date");
-		assertThat(DiffConflictResolver.explainTheirs(missingLocally)).startsWith("restored from theirs because it was out of date");
+		assertThat(DiffConflictResolver.explainTheirs(missingUpstream))
+				.isEqualTo("deleted because it was out of date and matched a known older platform version, "
+						+ "even though it had no conflict. (D-DELETE)");
+		assertThat(DiffConflictResolver.explainTheirs(missingLocally))
+				.isEqualTo("restored from theirs because it was out of date and matched a known older platform version, "
+						+ "even though it had no conflict. (D-READD)");
+		assertThat(DiffConflictResolver.explainTheirs(outdated))
+				.isEqualTo("replaced with theirs because it was out of date and matched a known older platform version, "
+						+ "even though it had no conflict. (D-REPLACE)");
 	}
 }

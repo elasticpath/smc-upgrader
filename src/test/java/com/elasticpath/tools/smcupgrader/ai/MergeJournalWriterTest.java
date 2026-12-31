@@ -52,8 +52,8 @@ class MergeJournalWriterTest {
 				+ "### Evidence\n"
 				+ "\n"
 				+ "Current version 8.5.x. Target branch smc-upgrades/release/8.6.x at commit abc123. Git merged 3 file(s) without "
-				+ "a conflict and found 2 conflict(s). Deterministic conflict resolution changed 1 file(s). Outdated platform files "
-				+ "changed 1 file(s).\n"
+				+ "a conflict and found 2 conflict(s). Deterministic conflict resolution changed 2 file(s) (R-DEL: 1, R-SAFE: 1). "
+				+ "Outdated platform files changed 3 file(s) (D-REPLACE: 2, D-DELETE: 1, D-READD: 0).\n"
 				+ "\n"
 				+ "### Decisions and file changes\n"
 				+ "\n"
@@ -64,11 +64,14 @@ class MergeJournalWriterTest {
 				+ "\n"
 				+ "#### Deterministic conflict resolution\n"
 				+ "\n"
-				+ "- `b.txt`: replaced with theirs because it matches an upstream commit.\n"
+				+ "- `b.txt`: replaced with theirs because it matches an upstream commit. (R-SAFE)\n"
+				+ "- `d.txt`: deleted because the target release deleted it. (R-DEL)\n"
 				+ "\n"
 				+ "#### Outdated platform files\n"
 				+ "\n"
-				+ "- `c.txt`: replaced with theirs because it was out of date.\n");
+				+ "- `c.txt`: replaced with theirs because it was out of date. (D-REPLACE)\n"
+				+ "- `e.txt`: replaced with theirs because it was out of date. (D-REPLACE)\n"
+				+ "- `f.txt`: deleted because it was out of date. (D-DELETE)\n");
 	}
 
 	@Test
@@ -92,7 +95,10 @@ class MergeJournalWriterTest {
 
 		writer.write(JOURNAL_PATH, TITLE, report, null);
 
-		assertThat(readJournal()).endsWith("### Decisions and file changes\n\nNo files changed.\n");
+		assertThat(readJournal())
+				.contains("Deterministic conflict resolution changed 0 file(s) (R-DEL: 0, R-SAFE: 0). "
+						+ "Outdated platform files changed 0 file(s) (D-REPLACE: 0, D-DELETE: 0, D-READD: 0).\n")
+				.endsWith("### Decisions and file changes\n\nNo files changed.\n");
 	}
 
 	@Test
@@ -126,15 +132,18 @@ class MergeJournalWriterTest {
 		report.setTargetCommitId("abc123");
 		report.setCleanMergeCount(3);
 		report.setConflictCount(2);
-		report.setConflictPassChangeCount(1);
-		report.setDiffPassChangeCount(1);
+		report.setConflictPassChangeCount(2);
+		report.setDiffPassChangeCount(3);
 		report.addMergeFileChanges(Arrays.asList(
 				UpgradeReport.fileChange("a.txt", "replaced with theirs because it had no local changes."),
 				UpgradeReport.fileChange("b.txt", "conflict markers added because local and upstream changes overlap.")));
-		report.addConflictResolutionFileChanges(Collections.singletonList(
-				UpgradeReport.fileChange("b.txt", "replaced with theirs because it matches an upstream commit.")));
-		report.addOutdatedPlatformFileChanges(Collections.singletonList(
-				UpgradeReport.fileChange("c.txt", "replaced with theirs because it was out of date.")));
+		report.addConflictResolutionFileChanges(Arrays.asList(
+				UpgradeReport.fileChange("b.txt", "replaced with theirs because it matches an upstream commit. (R-SAFE)"),
+				UpgradeReport.fileChange("d.txt", "deleted because the target release deleted it. (R-DEL)")));
+		report.addOutdatedPlatformFileChanges(Arrays.asList(
+				UpgradeReport.fileChange("c.txt", "replaced with theirs because it was out of date. (D-REPLACE)"),
+				UpgradeReport.fileChange("e.txt", "replaced with theirs because it was out of date. (D-REPLACE)"),
+				UpgradeReport.fileChange("f.txt", "deleted because it was out of date. (D-DELETE)")));
 		return report;
 	}
 

@@ -306,6 +306,16 @@ Under each heading, the LLM writes one numbered bullet per problem, in the order
 
 A run of the Git merge step has the Goal, Evidence, and Decisions and file changes headings. Under Decisions and file changes, the files are in one level 4 subsection for each phase of the step, in this order: Git merge, Deterministic conflict resolution, and Outdated platform files. Each subsection lists the files that its phase changed, with the reason. For example, if a file had no local changes, the merge replaces it with the upstream version. If local and upstream changes overlap, Git adds conflict markers to the file. A file that the merge left in conflict and that a later phase resolved appears in both subsections. If a phase changed no files, its subsection is not written. On a large upgrade, a run of this step can list thousands of files.
 
+Each entry under Deterministic conflict resolution and Outdated platform files ends with the code of the rule that made the decision, for example `(R-SAFE)`. To list the entries for one rule, search the journal file for its code. The Evidence gives the number of files for each code. Entries under Git merge have no code.
+
+| Code | Meaning |
+| --- | --- |
+| R-DEL | The file had a conflict, and the target release deleted it. The tool deleted the file. |
+| R-SAFE | The file had a conflict, and our version matched a known older platform version. The tool used the target release version, or deleted the file if the target release does not have it. |
+| D-REPLACE | The file had no conflict, but it was out of date and matched a known older platform version. The tool replaced it with the target release version. |
+| D-DELETE | The file had no conflict, but it was out of date and matched a known older platform version. The target release does not have the file, so the tool deleted it. |
+| D-READD | The file had no conflict, but it was missing locally and the target release has it. The tool restored it from the target release. |
+
 A run of the ast-grep recipe step has the same headings. The Evidence gives the target version, the number of applicable recipes, each failed recipe with its exit code, and the number of changed files. If no recipes ran, for example because ast-grep is not on the PATH, the Evidence gives the reason. Under Decisions and file changes, there is one level 4 subsection for each recipe that changed files, in the order that the recipes ran. The subsection title is the recipe path relative to `upgrade/recipes`, for example `8.7.x/rename-cache-bean.yml`. If two recipes change the same file, the file appears under both recipes. If you run the step again with `E`, the new run lists only the files that each recipe changed in that run.
 
 When you mark a step complete, the tool commits the step's journal file with that step's code changes. Read the journal file of each step with the diff of its commit. Git merges, conflict resolution and ast-grep recipes never change the journal files.

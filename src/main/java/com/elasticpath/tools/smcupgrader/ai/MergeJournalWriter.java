@@ -21,7 +21,10 @@ import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import com.elasticpath.tools.smcupgrader.JournalRuleCode;
 import com.elasticpath.tools.smcupgrader.UpgradeReport;
 
 /**
@@ -80,8 +83,19 @@ public class MergeJournalWriter {
 		}
 		evidence.append(String.format("Git merged %d file(s) without a conflict and found %d conflict(s). ",
 				report.getCleanMergeCount(), report.getConflictCount()));
-		evidence.append(String.format("Deterministic conflict resolution changed %d file(s). Outdated platform files changed %d file(s).",
-				report.getConflictPassChangeCount(), report.getDiffPassChangeCount()));
+		evidence.append(String.format("Deterministic conflict resolution changed %d file(s) (%s). ",
+				report.getConflictPassChangeCount(),
+				ruleCounts(report.getConflictResolutionFileChanges(), JournalRuleCode.R_DEL, JournalRuleCode.R_SAFE)));
+		evidence.append(String.format("Outdated platform files changed %d file(s) (%s).",
+				report.getDiffPassChangeCount(),
+				ruleCounts(report.getOutdatedPlatformFileChanges(),
+						JournalRuleCode.D_REPLACE, JournalRuleCode.D_DELETE, JournalRuleCode.D_READD)));
 		return evidence.toString();
+	}
+
+	private static String ruleCounts(final List<String> fileChanges, final JournalRuleCode... ruleCodes) {
+		return Stream.of(ruleCodes)
+				.map(ruleCode -> ruleCode.getCode() + ": " + ruleCode.count(fileChanges))
+				.collect(Collectors.joining(", "));
 	}
 }
