@@ -83,17 +83,18 @@ public class MergeConflictResolver extends AbstractConflictResolver {
 	 * Explains a conflict resolved with the upstream version.
 	 *
 	 * @param change the resolved conflict
-	 * @return the explanation
+	 * @return the explanation, ending with the rule code
 	 */
 	static String explainTheirs(final Change change) {
 		if (change.isDeletedOnBothSides()) {
-			return "deleted because both the target release and our branch deleted it.";
+			return "deleted because both the target release and our branch deleted it." + JournalRuleCode.R_DEL.suffix();
 		}
 		if (change.getTheirChangeType() == ChangeType.DELETED) {
-			return "deleted because the target release deleted it and our version matched a known platform version.";
+			return "deleted because the target release deleted it and our version matched a known platform version."
+					+ JournalRuleCode.R_DEL.suffix();
 		}
 		final String action = resolvingTheirsDeletesFile(change) ? "deleted" : "replaced with theirs";
-		return action + " because its contents matched a known older platform version.";
+		return action + " because its contents matched a known older platform version." + JournalRuleCode.R_SAFE.suffix();
 	}
 
 	private void resolveConflict(final Change change, final ConflictResolutionStrategy conflictResolutionStrategy) {

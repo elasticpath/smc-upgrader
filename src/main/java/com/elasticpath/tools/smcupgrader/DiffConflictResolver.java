@@ -80,18 +80,23 @@ public class DiffConflictResolver extends AbstractConflictResolver {
 	 * Explains a difference resolved with the upstream version.
 	 *
 	 * @param change the resolved difference
-	 * @return the explanation
+	 * @return the explanation, ending with the rule code
 	 */
 	static String explainTheirs(final Change change) {
 		final String action;
+		final JournalRuleCode ruleCode;
 		if (resolvingTheirsDeletesFile(change)) {
 			action = "deleted";
+			ruleCode = JournalRuleCode.D_DELETE;
 		} else if (change.getTheirChangeType() == ChangeType.CREATED) {
 			action = "restored from theirs";
+			ruleCode = JournalRuleCode.D_READD;
 		} else {
 			action = "replaced with theirs";
+			ruleCode = JournalRuleCode.D_REPLACE;
 		}
-		return action + " because it was out of date and matched a known older platform version, even though it had no conflict.";
+		return action + " because it was out of date and matched a known older platform version, even though it had no conflict."
+				+ ruleCode.suffix();
 	}
 
 	private void resolveConflict(final Change change, final ConflictResolutionStrategy conflictResolutionStrategy) {

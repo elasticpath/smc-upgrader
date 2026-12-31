@@ -119,7 +119,7 @@ class MergeConflictResolverTest {
 				.as("Conflicts resolved with theirs doesn't match expectation")
 				.isEqualTo(1);
 		assertThat(report.getConflictResolutionFileChanges()).containsExactly(
-				"`" + PATH_2 + "`: replaced with theirs because its contents matched a known older platform version.");
+				"`" + PATH_2 + "`: replaced with theirs because its contents matched a known older platform version. (R-SAFE)");
 		assertThat(report.getConflictPassChangeCount()).isEqualTo(1);
 	}
 
@@ -151,7 +151,7 @@ class MergeConflictResolverTest {
 		assertThat(resolvedWithOurs.get()).isZero();
 		assertThat(resolvedWithTheirs.get()).isEqualTo(1);
 		assertThat(report.getConflictResolutionFileChanges()).containsExactly(
-				"`" + PATH_1 + "`: deleted because the target release deleted it and our version matched a known platform version.");
+				"`" + PATH_1 + "`: deleted because the target release deleted it and our version matched a known platform version. (R-DEL)");
 		assertThat(report.getConflictPassChangeCount()).isEqualTo(1);
 	}
 
@@ -188,13 +188,13 @@ class MergeConflictResolverTest {
 		final Change bothDeleted = new Change(PATH_1, ChangeType.DELETED, ChangeType.DELETED, null, null, null);
 
 		assertThat(MergeConflictResolver.explainTheirs(bothDeleted))
-				.isEqualTo("deleted because both the target release and our branch deleted it.");
+				.isEqualTo("deleted because both the target release and our branch deleted it. (R-DEL)");
 		assertThat(MergeConflictResolver.explainTheirs(deletedUpstream))
-				.isEqualTo("deleted because the target release deleted it and our version matched a known platform version.");
+				.isEqualTo("deleted because the target release deleted it and our version matched a known platform version. (R-DEL)");
 		assertThat(MergeConflictResolver.explainTheirs(addedByUs))
-				.isEqualTo("deleted because its contents matched a known older platform version.");
+				.isEqualTo("deleted because its contents matched a known older platform version. (R-SAFE)");
 		assertThat(MergeConflictResolver.explainTheirs(bothAdded))
-				.isEqualTo("replaced with theirs because its contents matched a known older platform version.");
+				.isEqualTo("replaced with theirs because its contents matched a known older platform version. (R-SAFE)");
 	}
 
 	@Test
