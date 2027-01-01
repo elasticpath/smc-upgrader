@@ -214,13 +214,20 @@ class AiPlanExecutorTest {
 				.contains("Never edit or delete earlier runs in this file, and never edit other files in smc-upgrader-journal.")
 				.contains("Do not commit smc-upgrader-journal/8.5.x-to-8.6.x/001-resolve-merge-conflicts.md to Git.")
 				.contains("Write facts and conclusions, not a record of your thought process.")
-				.contains("use these subsection headings at level 3, once each, in this order: Goal, Evidence, Assumptions, "
-						+ "Decisions and file changes, Open items for human review.")
-				.contains("write one bullet per problem, numbered in the order you found it")
-				.contains("Insert each entry under the matching heading as soon as you make the change")
+				.contains("add one level 3 heading for each problem, in the form \"### Problem <number>: <short title>\", "
+						+ "numbered in the order you found it.")
+				.contains("write these bullets in this order, each starting with its label: \"Module:\", \"Evidence:\", \"Assumptions:\", "
+						+ "\"Decisions and file changes:\", \"Open items for human review:\".")
+				.contains("If a problem has no assumptions or no open items, leave out that bullet.")
+				.contains("Do this before you change any other file.")
+				.contains("then add the problem at the end of the current run section before you start the next problem.")
+				.contains("Do not save entries to write together later, and do not wait for a build or test to confirm the fix.")
+				.contains("If a fix later proves wrong, add a new problem that refers to the earlier one.")
+				.contains("If the step finds no problems, write \"No problems found.\" under the run heading.")
 				.contains("Never rewrite, merge, shorten or delete an entry after you write it, including at the end of the step.")
 				.contains("Do not summarize earlier problems to shorten the section.")
-				.contains("If there are no open items, write \"None\" under that heading.")
+				.doesNotContain("Goal")
+				.doesNotContain("\"None\"")
 				.doesNotContain("### Run")
 				.doesNotContain(Constants.LEGACY_JOURNAL_FILE_NAME)
 				.doesNotContain("theories")
@@ -430,8 +437,9 @@ class AiPlanExecutorTest {
 		assertThat(result).isTrue();
 		assertThat(readJournal(MERGE_JOURNAL_PATH))
 				.startsWith("# Git merge from 8.6.x to 8.7.x\n\n## Run ")
-				.contains("\n\n### Goal\n")
-				.contains("The merge step failed: ");
+				.contains("\n\nThe merge step failed: ")
+				.endsWith("\n\nNo files changed.\n")
+				.doesNotContain("### ");
 	}
 
 	@Test
@@ -453,9 +461,8 @@ class AiPlanExecutorTest {
 
 		assertThat(readJournal(MERGE_JOURNAL_PATH))
 				.startsWith("# Git merge from 8.6.x to 8.7.x\n\n## Run ")
-				.contains("### Goal\n\nMerge the smc-upgrades/release/8.7.x branch")
-				.contains("### Evidence\n\nCurrent version 8.6.x.")
-				.endsWith("### Decisions and file changes\n\n#### Git merge\n\n- `pom.xml`: replaced with theirs because it had no local changes.\n");
+				.contains("\n\nCurrent version 8.6.x.")
+				.endsWith("\n\n### Git merge\n\n- `pom.xml`: replaced with theirs because it had no local changes.\n");
 		verify(gitClient).stageAll();
 		verify(gitClient, never()).unstage(MERGE_JOURNAL_PATH);
 	}
@@ -592,9 +599,8 @@ class AiPlanExecutorTest {
 		assertThat(plan.getSteps().get(0).getStatus()).isEqualTo(StatusEnum.IN_PROGRESS);
 		assertThat(readJournal(RECIPES_JOURNAL_PATH))
 				.startsWith("# Run recipes\n\n## Run ")
-				.contains("### Goal\n\nApply the ast-grep upgrade recipes for 8.7.x and later versions.\n")
-				.contains("### Evidence\n\nTarget version 8.7.x. ast-grep is not available on the PATH, so no recipes ran.\n")
-				.endsWith("### Decisions and file changes\n\nNo files changed.\n");
+				.contains("\n\nTarget version 8.7.x. ast-grep is not available on the PATH, so no recipes ran.\n")
+				.endsWith("\n\nNo files changed.\n");
 	}
 
 	@Test
@@ -632,7 +638,7 @@ class AiPlanExecutorTest {
 		assertThat(plan.getSteps().get(0).getStatus()).isEqualTo(StatusEnum.COMPLETE);
 		assertThat(readJournal(RECIPES_JOURNAL_PATH))
 				.contains("Target version 8.7.x. The upgrade/recipes directory does not exist, so no recipes ran.\n")
-				.endsWith("### Decisions and file changes\n\nNo files changed.\n");
+				.endsWith("\n\nNo files changed.\n");
 	}
 
 	@Test
@@ -650,8 +656,8 @@ class AiPlanExecutorTest {
 		assertThat(result).isTrue();
 		assertThat(readPlanFile().getSteps().get(0).getStatus()).isEqualTo(StatusEnum.COMPLETE);
 		assertThat(readJournal(RECIPES_JOURNAL_PATH))
-				.contains("### Evidence\n\nTarget version 8.7.x. 2 applicable recipe(s) ran. The recipes changed 2 file(s).\n")
-				.endsWith("### Decisions and file changes\n\n#### 8.7.x/a.yml\n\n"
+				.contains("\n\nTarget version 8.7.x. 2 applicable recipe(s) ran. The recipes changed 2 file(s).\n")
+				.endsWith("\n\n### 8.7.x/a.yml\n\n"
 						+ "- `a.txt`: rewritten by this recipe.\n- `b.txt`: rewritten by this recipe.\n");
 		verify(gitClient).stageAll();
 		verify(gitClient, never()).unstage(RECIPES_JOURNAL_PATH);
@@ -699,7 +705,7 @@ class AiPlanExecutorTest {
 		assertThat(readPlanFile().getSteps().get(0).getStatus()).isEqualTo(StatusEnum.IN_PROGRESS);
 		assertThat(readJournal(RECIPES_JOURNAL_PATH))
 				.contains("Recipe `8.7.x/a.yml` failed with exit code 1.")
-				.endsWith("#### 8.7.x/a.yml\n\n- `a.txt`: rewritten by this recipe.\n");
+				.endsWith("### 8.7.x/a.yml\n\n- `a.txt`: rewritten by this recipe.\n");
 	}
 
 	@Test
@@ -722,7 +728,7 @@ class AiPlanExecutorTest {
 
 		assertThatThrownBy(failingExecutor::executeNextStep).isInstanceOf(IOException.class);
 		assertThat(readJournal(RECIPES_JOURNAL_PATH))
-				.contains("### Evidence\n\nTarget version 8.7.x. The recipe step failed: ast-grep execution interrupted\n");
+				.contains("\n\nTarget version 8.7.x. The recipe step failed: ast-grep execution interrupted\n");
 	}
 
 	private AiPlanExecutor executorWithRecipeReport(final RecipeReport report) {

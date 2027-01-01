@@ -57,31 +57,26 @@ public class MergeJournalWriter {
 			groups.put("Deterministic conflict resolution", report.getConflictResolutionFileChanges());
 			groups.put("Outdated platform files", report.getOutdatedPlatformFileChanges());
 		}
-		stepJournalWriter.write(journalPath, stepTitle, goal(report), evidence(report, failureMessage), groups);
+		stepJournalWriter.write(journalPath, stepTitle, summary(report, failureMessage), groups);
 	}
 
-	private static String goal(final UpgradeReport report) {
-		final String branch = report == null || report.getTargetBranch() == null ? "target release" : report.getTargetBranch();
-		return "Merge the " + branch + " branch and resolve the conflicts and differences that are safe to resolve automatically.";
-	}
-
-	private static String evidence(final UpgradeReport report, final String failureMessage) {
+	private static String summary(final UpgradeReport report, final String failureMessage) {
 		if (failureMessage != null) {
 			return "The merge step failed: " + failureMessage;
 		}
-		final StringBuilder evidence = new StringBuilder();
-		evidence.append("Current version ").append(report.getCurrentVersion()).append(". ");
+		final StringBuilder summary = new StringBuilder();
+		summary.append("Current version ").append(report.getCurrentVersion()).append(". ");
 		if (report.getTargetBranch() != null) {
-			evidence.append("Target branch ").append(report.getTargetBranch());
+			summary.append("Target branch ").append(report.getTargetBranch());
 			if (report.getTargetCommitId() != null) {
-				evidence.append(" at commit ").append(report.getTargetCommitId());
+				summary.append(" at commit ").append(report.getTargetCommitId());
 			}
-			evidence.append(". ");
+			summary.append(". ");
 		}
-		evidence.append(String.format("Git merged %d file(s) without a conflict and found %d conflict(s). ",
+		summary.append(String.format("Git merged %d file(s) without a conflict and found %d conflict(s). ",
 				report.getCleanMergeCount(), report.getConflictCount()));
-		evidence.append(String.format("Deterministic conflict resolution changed %d file(s). Outdated platform files changed %d file(s).",
+		summary.append(String.format("Deterministic conflict resolution changed %d file(s). Outdated platform files changed %d file(s).",
 				report.getConflictPassChangeCount(), report.getDiffPassChangeCount()));
-		return evidence.toString();
+		return summary.toString();
 	}
 }

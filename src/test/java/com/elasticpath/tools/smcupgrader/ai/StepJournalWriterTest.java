@@ -39,28 +39,20 @@ class StepJournalWriterTest {
 
 	@Test
 	void firstRunCreatesFoldersAndFileWithTitleAndRunSection() throws IOException {
-		writer.write(JOURNAL_PATH, TITLE, "The goal.", "The evidence.", groups());
+		writer.write(JOURNAL_PATH, TITLE, "The summary.", groups());
 
 		assertThat(readJournal()).isEqualTo("# Git merge from 8.5.x to 8.6.x\n"
 				+ "\n"
 				+ "## Run 2026-11-06 14:32\n"
 				+ "\n"
-				+ "### Goal\n"
+				+ "The summary.\n"
 				+ "\n"
-				+ "The goal.\n"
-				+ "\n"
-				+ "### Evidence\n"
-				+ "\n"
-				+ "The evidence.\n"
-				+ "\n"
-				+ "### Decisions and file changes\n"
-				+ "\n"
-				+ "#### Second\n"
+				+ "### Second\n"
 				+ "\n"
 				+ "- b\n"
 				+ "- c\n"
 				+ "\n"
-				+ "#### First\n"
+				+ "### First\n"
 				+ "\n"
 				+ "- a\n");
 	}
@@ -70,45 +62,37 @@ class StepJournalWriterTest {
 		final Map<String, List<String>> groups = new LinkedHashMap<>();
 		groups.put("Empty", Collections.emptyList());
 
-		writer.write(JOURNAL_PATH, TITLE, "The goal.", "The evidence.", groups);
+		writer.write(JOURNAL_PATH, TITLE, "The summary.", groups);
 
-		assertThat(readJournal()).endsWith("### Decisions and file changes\n\nNo files changed.\n").doesNotContain("Empty");
+		assertThat(readJournal()).endsWith("The summary.\n\nNo files changed.\n").doesNotContain("Empty");
 	}
 
 	@Test
 	void writesNoFilesChangedWhenThereAreNoGroups() throws IOException {
-		writer.write(JOURNAL_PATH, TITLE, "The goal.", "The evidence.", Collections.emptyMap());
+		writer.write(JOURNAL_PATH, TITLE, "The summary.", Collections.emptyMap());
 
-		assertThat(readJournal()).endsWith("### Decisions and file changes\n\nNo files changed.\n");
+		assertThat(readJournal()).endsWith("The summary.\n\nNo files changed.\n");
 	}
 
 	@Test
 	void rerunAppendsRunSectionWithSameHeadingLevelsAndKeepsEarlierRun() throws IOException {
-		writer.write(JOURNAL_PATH, TITLE, "The goal.", "The evidence.", groups());
+		writer.write(JOURNAL_PATH, TITLE, "The summary.", groups());
 		final String before = readJournal();
 
-		writer.write(JOURNAL_PATH, TITLE, "The second goal.", "The evidence.", groups());
+		writer.write(JOURNAL_PATH, TITLE, "The second summary.", groups());
 
 		final String after = readJournal();
 		assertThat(after).startsWith(before);
 		assertThat(after.substring(before.length())).isEqualTo("\n## Run 2026-11-06 14:32\n"
 				+ "\n"
-				+ "### Goal\n"
+				+ "The second summary.\n"
 				+ "\n"
-				+ "The second goal.\n"
-				+ "\n"
-				+ "### Evidence\n"
-				+ "\n"
-				+ "The evidence.\n"
-				+ "\n"
-				+ "### Decisions and file changes\n"
-				+ "\n"
-				+ "#### Second\n"
+				+ "### Second\n"
 				+ "\n"
 				+ "- b\n"
 				+ "- c\n"
 				+ "\n"
-				+ "#### First\n"
+				+ "### First\n"
 				+ "\n"
 				+ "- a\n");
 		assertThat(after).containsOnlyOnce("# " + TITLE + "\n");
@@ -119,10 +103,23 @@ class StepJournalWriterTest {
 		Files.createDirectories(journalPath().getParent());
 		Files.write(journalPath(), ("# " + TITLE + "\n\n## Run 2026-11-06 10:00\n\nLLM notes.").getBytes(StandardCharsets.UTF_8));
 
-		writer.write(JOURNAL_PATH, TITLE, "The goal.", "The evidence.", groups());
+		writer.write(JOURNAL_PATH, TITLE, "The summary.", groups());
 
 		assertThat(readJournal()).startsWith("# " + TITLE + "\n\n## Run 2026-11-06 10:00\n\nLLM notes.\n\n## Run 2026-11-06 14:32\n")
 				.containsOnlyOnce("# " + TITLE + "\n");
+	}
+
+	@Test
+	void rerunOnOldFormatJournalAppendsNewFormatRunAndKeepsEarlierRun() throws IOException {
+		final String oldFormat = "# " + TITLE + "\n\n## Run 2026-11-06 10:00\n\n### Goal\n\nThe goal.\n\n### Evidence\n\nThe evidence.\n\n"
+				+ "### Decisions and file changes\n\n#### First\n\n- a\n";
+		Files.createDirectories(journalPath().getParent());
+		Files.write(journalPath(), oldFormat.getBytes(StandardCharsets.UTF_8));
+
+		writer.write(JOURNAL_PATH, TITLE, "The summary.", groups());
+
+		assertThat(readJournal()).isEqualTo(oldFormat
+				+ "\n## Run 2026-11-06 14:32\n\nThe summary.\n\n### Second\n\n- b\n- c\n\n### First\n\n- a\n");
 	}
 
 	private static Map<String, List<String>> groups() {

@@ -64,35 +64,30 @@ public class RecipeJournalWriter {
 				}
 			}
 		}
-		stepJournalWriter.write(journalPath, stepTitle, goal(report), evidence(report, failureMessage), groups);
+		stepJournalWriter.write(journalPath, stepTitle, summary(report, failureMessage), groups);
 	}
 
-	private static String goal(final RecipeReport report) {
-		final String version = report == null || report.getTargetVersion() == null ? "the target version" : report.getTargetVersion();
-		return "Apply the ast-grep upgrade recipes for " + version + " and later versions.";
-	}
-
-	private static String evidence(final RecipeReport report, final String failureMessage) {
-		final StringBuilder evidence = new StringBuilder();
+	private static String summary(final RecipeReport report, final String failureMessage) {
+		final StringBuilder summary = new StringBuilder();
 		if (report != null && report.getTargetVersion() != null) {
-			evidence.append("Target version ").append(report.getTargetVersion()).append(". ");
+			summary.append("Target version ").append(report.getTargetVersion()).append(". ");
 		}
 		if (failureMessage != null) {
-			return evidence.append("The recipe step failed: ").append(failureMessage).toString();
+			return summary.append("The recipe step failed: ").append(failureMessage).toString();
 		}
 		if (report.getSkipReason() != null) {
-			return evidence.append(report.getSkipReason()).toString();
+			return summary.append(report.getSkipReason()).toString();
 		}
-		evidence.append(String.format("%d applicable recipe(s) ran. ", report.getResults().size()));
+		summary.append(String.format("%d applicable recipe(s) ran. ", report.getResults().size()));
 		report.getResults().stream()
 				.filter(result -> result.getExitCode() != 0)
-				.forEach(result -> evidence.append(String.format("Recipe `%s` failed with exit code %d. ",
+				.forEach(result -> summary.append(String.format("Recipe `%s` failed with exit code %d. ",
 						result.getRecipePath(), result.getExitCode())));
 		final long changedFileCount = report.getResults().stream()
 				.flatMap(result -> result.getChangedPaths().stream())
 				.distinct()
 				.count();
-		evidence.append(String.format("The recipes changed %d file(s).", changedFileCount));
-		return evidence.toString();
+		summary.append(String.format("The recipes changed %d file(s).", changedFileCount));
+		return summary.toString();
 	}
 }

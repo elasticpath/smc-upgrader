@@ -37,36 +37,27 @@ class MergeJournalWriterTest {
 	}
 
 	@Test
-	void writesRunWithPhaseSubsectionsInOrder() throws IOException {
+	void writesRunWithPhaseHeadingsInOrder() throws IOException {
 		writer.write(JOURNAL_PATH, TITLE, report(), null);
 
 		assertThat(readJournal()).isEqualTo("# Git merge from 8.5.x to 8.6.x\n"
 				+ "\n"
 				+ "## Run 2026-11-06 14:32\n"
 				+ "\n"
-				+ "### Goal\n"
-				+ "\n"
-				+ "Merge the smc-upgrades/release/8.6.x branch and resolve the conflicts and differences that are safe to resolve "
-				+ "automatically.\n"
-				+ "\n"
-				+ "### Evidence\n"
-				+ "\n"
 				+ "Current version 8.5.x. Target branch smc-upgrades/release/8.6.x at commit abc123. Git merged 3 file(s) without "
 				+ "a conflict and found 2 conflict(s). Deterministic conflict resolution changed 1 file(s). Outdated platform files "
 				+ "changed 1 file(s).\n"
 				+ "\n"
-				+ "### Decisions and file changes\n"
-				+ "\n"
-				+ "#### Git merge\n"
+				+ "### Git merge\n"
 				+ "\n"
 				+ "- `a.txt`: replaced with theirs because it had no local changes.\n"
 				+ "- `b.txt`: conflict markers added because local and upstream changes overlap.\n"
 				+ "\n"
-				+ "#### Deterministic conflict resolution\n"
+				+ "### Deterministic conflict resolution\n"
 				+ "\n"
 				+ "- `b.txt`: replaced with theirs because it matches an upstream commit.\n"
 				+ "\n"
-				+ "#### Outdated platform files\n"
+				+ "### Outdated platform files\n"
 				+ "\n"
 				+ "- `c.txt`: replaced with theirs because it was out of date.\n");
 	}
@@ -80,9 +71,9 @@ class MergeJournalWriterTest {
 		writer.write(JOURNAL_PATH, TITLE, report, null);
 
 		assertThat(readJournal())
-				.endsWith("### Decisions and file changes\n\n#### Outdated platform files\n\n- `c.txt`: out of date.\n")
-				.doesNotContain("#### Git merge")
-				.doesNotContain("#### Deterministic conflict resolution");
+				.endsWith("Outdated platform files changed 0 file(s).\n\n### Outdated platform files\n\n- `c.txt`: out of date.\n")
+				.doesNotContain("### Git merge")
+				.doesNotContain("### Deterministic conflict resolution");
 	}
 
 	@Test
@@ -92,31 +83,30 @@ class MergeJournalWriterTest {
 
 		writer.write(JOURNAL_PATH, TITLE, report, null);
 
-		assertThat(readJournal()).endsWith("### Decisions and file changes\n\nNo files changed.\n");
+		assertThat(readJournal()).endsWith("Outdated platform files changed 0 file(s).\n\nNo files changed.\n");
 	}
 
 	@Test
-	void rerunAppendsRunWithPhaseSubsectionsAtSameLevel() throws IOException {
+	void rerunAppendsRunWithPhaseHeadingsAtSameLevel() throws IOException {
 		writer.write(JOURNAL_PATH, TITLE, report(), null);
 		final String before = readJournal();
 
 		writer.write(JOURNAL_PATH, TITLE, report(), null);
 
 		assertThat(readJournal().substring(before.length()))
-				.startsWith("\n## Run 2026-11-06 14:32\n\n### Goal\n")
-				.contains("### Decisions and file changes\n\n#### Git merge\n")
-				.contains("\n#### Deterministic conflict resolution\n")
-				.contains("\n#### Outdated platform files\n");
+				.startsWith("\n## Run 2026-11-06 14:32\n\nCurrent version 8.5.x.")
+				.contains("changed 1 file(s).\n\n### Git merge\n")
+				.contains("\n### Deterministic conflict resolution\n")
+				.contains("\n### Outdated platform files\n");
 	}
 
 	@Test
-	void failureIsRecordedInEvidence() throws IOException {
+	void failureIsRecordedInSummary() throws IOException {
 		writer.write(JOURNAL_PATH, TITLE, null, "No release branch for version 8.6.x found in remote repository.");
 
 		assertThat(readJournal())
-				.contains("Merge the target release branch")
-				.contains("### Evidence\n\nThe merge step failed: No release branch for version 8.6.x found in remote repository.\n")
-				.endsWith("### Decisions and file changes\n\nNo files changed.\n");
+				.contains("## Run 2026-11-06 14:32\n\nThe merge step failed: No release branch for version 8.6.x found in remote repository.\n")
+				.endsWith("found in remote repository.\n\nNo files changed.\n");
 	}
 
 	private static UpgradeReport report() {
