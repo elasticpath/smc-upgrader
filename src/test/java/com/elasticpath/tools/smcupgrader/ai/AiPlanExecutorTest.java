@@ -219,7 +219,10 @@ class AiPlanExecutorTest {
 				.contains("write these bullets in this order, each starting with its label: \"Module:\", \"Evidence:\", \"Assumptions:\", "
 						+ "\"Decisions and file changes:\", \"Open items for human review:\".")
 				.contains("If a problem has no assumptions or no open items, leave out that bullet.")
-				.contains("Add each problem at the end of the current run section as soon as you make the change, or decide not to make one,")
+				.contains("Do this before you change any other file.")
+				.contains("then add the problem at the end of the current run section before you start the next problem.")
+				.contains("Do not save entries to write together later, and do not wait for a build or test to confirm the fix.")
+				.contains("If a fix later proves wrong, add a new problem that refers to the earlier one.")
 				.contains("If the step finds no problems, write \"No problems found.\" under the run heading.")
 				.contains("Never rewrite, merge, shorten or delete an entry after you write it, including at the end of the step.")
 				.contains("Do not summarize earlier problems to shorten the section.")
