@@ -1,14 +1,14 @@
 {
   "versions": [
-    { "version": "8.0.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.0.x/release-notes.html#upgrade-notes" },
-    { "version": "8.1.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.1.x/release-notes.html#upgrade-notes" },
-    { "version": "8.2.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.2.x/release-notes.html#upgrade-notes" },
-    { "version": "8.3.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.3.x/release-notes.html#upgrade-notes" },
-    { "version": "8.4.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.4.x/release-notes.html#upgrade-notes" },
-    { "version": "8.5.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.5.x/release-notes.html#upgrade-notes" },
-    { "version": "8.6.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.6.x/release-notes.html#upgrade-notes" },
-    { "version": "8.7.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.7.x/upgrade-notes.html" },
-    { "version": "8.8.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/upgrade-notes.html" }
+    { "version": "8.0.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.0.x/release-notes/#upgrade-notes" },
+    { "version": "8.1.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.1.x/release-notes/#upgrade-notes" },
+    { "version": "8.2.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.2.x/release-notes/#upgrade-notes" },
+    { "version": "8.3.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.3.x/release-notes/#upgrade-notes" },
+    { "version": "8.4.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.4.x/release-notes/#upgrade-notes" },
+    { "version": "8.5.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.5.x/release-notes/#upgrade-notes" },
+    { "version": "8.6.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.6.x/release-notes/#upgrade-notes" },
+    { "version": "8.7.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/8.7.x/upgrade-notes/" },
+    { "version": "8.8.x", "upgradeNotesUrl": "https://documentation.elasticpath.com/commerce/docs/backend/upgrading/upgrade-notes/" }
   ],
   "upgradePromptPrefix": "We are in the process of doing an upgrade of the Self-Managed Commerce code base from version {FROM_VERSION} to version {TO_VERSION}. Read these upgrade notes before starting: {UPGRADE_NOTES_URL}. ",
   "patchConsumptionPromptPrefix": "We are in the process of consuming the latest patches from the Self-Managed Commerce code base version {TO_VERSION}. ",
