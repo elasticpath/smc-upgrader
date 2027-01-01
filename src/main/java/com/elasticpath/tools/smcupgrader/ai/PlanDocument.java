@@ -137,6 +137,39 @@ public class PlanDocument {
 	}
 
 	/**
+	 * Find the steps after the given step in the same version transition. A step with a blank version belongs to the
+	 * transition around it.
+	 *
+	 * @param step the step, which must be an element of {@link #getSteps()}
+	 * @return the later steps in plan order, or an empty list if the step is the last one in its transition
+	 */
+	public List<AiPlanStep> findLaterStepsInTransition(final AiPlanStep step) {
+		List<AiPlanStep> laterSteps = new ArrayList<>();
+		String transitionVersion = null;
+		boolean found = false;
+		for (AiPlanStep candidate : steps) {
+			final String version = candidate.getVersion();
+			if (version != null && !version.trim().isEmpty()) {
+				if (found && transitionVersion != null && !version.equals(transitionVersion)) {
+					break;
+				}
+				transitionVersion = version;
+			}
+			if (found) {
+				laterSteps.add(candidate);
+			}
+			// Compare by identity, because titles repeat across transitions.
+			if (candidate == step) {
+				found = true;
+			}
+		}
+		if (!found) {
+			throw new IllegalArgumentException("The step is not in the plan: " + step.getTitle());
+		}
+		return laterSteps;
+	}
+
+	/**
 	 * Check if all steps are complete.
 	 *
 	 * @return true if all steps are complete

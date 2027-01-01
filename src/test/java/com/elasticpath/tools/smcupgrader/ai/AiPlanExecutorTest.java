@@ -45,6 +45,7 @@ import com.elasticpath.tools.smcupgrader.UpgradeReport;
 import com.elasticpath.tools.smcupgrader.astgrep.AstGrepExecutor;
 import com.elasticpath.tools.smcupgrader.astgrep.RecipeReport;
 
+import com.elasticpath.tools.smcupgrader.ai.config.AiAssistConfigModel;
 import com.elasticpath.tools.smcupgrader.ai.config.AiPlanStep;
 import com.elasticpath.tools.smcupgrader.ai.config.StatusEnum;
 import com.elasticpath.tools.smcupgrader.ai.config.ToolTypeEnum;
@@ -55,6 +56,8 @@ import com.elasticpath.tools.smcupgrader.ai.config.ToolTypeEnum;
 class AiPlanExecutorTest {
 	private static final String MERGE_JOURNAL_PATH = "smc-upgrader-journal/8.6.x-to-8.7.x/001-git-merge-from-8-6-x-to-8-7-x.md";
 	private static final String RECIPES_JOURNAL_PATH = "smc-upgrader-journal/8.6.x-to-8.7.x/001-run-recipes.md";
+
+	private static final String LATER_STEPS_START = "Later steps cover the following work, so do not start it now: ";
 
 	@TempDir
 	File tempDir;
@@ -247,6 +250,73 @@ class AiPlanExecutorTest {
 				.contains("# Resolve unit test failures");
 		assertThat(prompt.indexOf(journalPath))
 				.isGreaterThan(prompt.indexOf("Validation command: exit 0"));
+	}
+
+	@Test
+	void testExecuteNextStep_generatedPlanPromptListsLaterStepsOfSameTransition() throws IOException {
+		AiAssistConfigModel config = AiAssistConfigModel.loadFromResource();
+		List<AiPlanStep> steps = new AiPlanGenerator(config, mock(UpgradeController.class))
+				.expandStepsForVersions(config.getIntermediateVersions("8.5.x", "8.7.x"));
+		completeStepsBefore(steps, "Resolve all compilation issues");
+		writePlanFile(steps, "8.5.x", "8.7.x");
+		executor.setTestChoice("N");
+
+		executor.executeNextStep();
+
+		String prompt = captureLlmPrompt();
+		assertThat(prompt)
+				.contains("Keep all other options from the validation command, including the options that skip tests.")
+				.contains("Work only on this step: \"Resolve all compilation issues\".")
+				.contains("When this step is complete, stop and report the result to the operator.");
+		assertThat(prompt.substring(prompt.indexOf(LATER_STEPS_START)))
+				.startsWith(LATER_STEPS_START + "\"Resolve data population failures\"; \"Resolve all static analysis failures\"; "
+						+ "\"Resolve all unit test failures\"; ")
+				.contains("\"Final check for unit test and static analysis failures\".\n\n")
+				.doesNotContain("\"Resolve Maven pom structure issues\"")
+				.doesNotContain("\"Resolve all compilation issues\"")
+				.doesNotContain("Git merge from");
+		assertThat(readPlanText()).doesNotContain("Work only on this step").doesNotContain(LATER_STEPS_START);
+	}
+
+	@Test
+	void testExecuteNextStep_scopeInstructionIsBetweenValidationCommandAndJournalInstruction() throws IOException {
+		AiPlanStep step = createLlmStep("Resolve all unit test failures");
+		step.setValidationCommand("exit 0");
+		writePlanFile(Arrays.asList(step, createLlmStep("Final check for unit test and static analysis failures")));
+
+		executor.executeNextStep();
+
+		assertThat(captureLlmPrompt()).startsWith("Test prompt\n\nValidation command: exit 0\n\n"
+				+ "Work only on this step: \"Resolve all unit test failures\". Anything needed to follow the instructions above or "
+				+ "to make this step's validation command succeed is part of this step, even if a later step covers similar work. "
+				+ "When this step is complete, stop and report the result to the operator. Do not run builds or tests that this "
+				+ "step does not require, and do not look for more problems to fix. Later steps cover the following work, so do "
+				+ "not start it now: \"Final check for unit test and static analysis failures\".\n\n"
+				+ "Keep an upgrade log for code reviewers");
+	}
+
+	@Test
+	void testExecuteNextStep_lastStepWithoutValidationHasStopInstructionAndNoLaterSteps() throws IOException {
+		writePlanFile(Arrays.asList(createLlmStep("Custom step")));
+
+		executor.executeNextStep();
+
+		assertThat(captureLlmPrompt())
+				.startsWith("Test prompt\n\nWork only on this step: \"Custom step\".")
+				.contains("When this step is complete, stop and report the result to the operator.")
+				.contains("do not look for more problems to fix.\n\nKeep an upgrade log")
+				.doesNotContain("Later steps cover");
+	}
+
+	@Test
+	void testExecuteNextStep_scopeInstructionUsesTitlesEditedInPlanFile() throws IOException {
+		writePlanFile(Arrays.asList(createLlmStep("Compile"), createLlmStep("Old title")));
+		Files.write(new File(tempDir, Constants.PLAN_FILE_NAME).toPath(),
+				readPlanText().replace("Old title", "New title").getBytes(StandardCharsets.UTF_8));
+
+		executor.executeNextStep();
+
+		assertThat(captureLlmPrompt()).contains(LATER_STEPS_START + "\"New title\".").doesNotContain("Old title");
 	}
 
 	@Test
@@ -844,6 +914,35 @@ class AiPlanExecutorTest {
 		step.setCommitAllChangesOnCompletion(true);
 		step.setCommitPlanOnCompletion(true);
 		return step;
+	}
+
+	/**
+	 * Helper to create an LLM step that does not prompt for completion.
+	 */
+	private AiPlanStep createLlmStep(String title) {
+		AiPlanStep step = createStep(title, "llm", "not started");
+		step.setPrompt("Test prompt");
+		step.setCommitAllChangesOnCompletion(false);
+		return step;
+	}
+
+	/**
+	 * Helper to mark the steps before the first step with the given title as complete.
+	 */
+	private void completeStepsBefore(List<AiPlanStep> steps, String title) {
+		for (AiPlanStep step : steps) {
+			if (title.equals(step.getTitle())) {
+				return;
+			}
+			step.setStatus(StatusEnum.COMPLETE);
+		}
+	}
+
+	/**
+	 * Helper to read the plan file as text.
+	 */
+	private String readPlanText() throws IOException {
+		return new String(Files.readAllBytes(new File(tempDir, Constants.PLAN_FILE_NAME).toPath()), StandardCharsets.UTF_8);
 	}
 
 	/**

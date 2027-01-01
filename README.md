@@ -261,6 +261,8 @@ By default, the first step is to start merging from the Self-Managed Commerce re
 
 > **Note:** If your LLM CLI is Claude Code, you can interact with Claude Code normally, providing guidance or correcting mistakes. Claude Code may also ask for advice when it's not sure about the best way to proceed. When Claude Code appears to be done, type `/exit` to exit the interactive Claude Code tool.
 
+The tool adds an instruction to each LLM prompt that limits the LLM to the current step. The instruction tells the LLM to stop when the step is complete, and lists the titles of the later steps in the same version transition as work that it must not start. The tool reads these titles from the plan each time a step runs. If you add a custom step, give it a title that describes its work. The instruction does not appear in `smc-upgrader-plan.md`.
+
 When the LLM CLI exits, you will be prompted to decide what you want to do:
 
 ```text

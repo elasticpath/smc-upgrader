@@ -200,6 +200,13 @@ class AiAssistConfigModelTest {
 		}
 	}
 
+	@Test
+	void testLoadFromResource_resumeBuildTemplateKeepsOtherMavenOptions() throws IOException {
+		assertThat(AiAssistConfigModel.loadFromResource().getTemplates().get("RESUME_BUILD"))
+				.contains("-rf")
+				.endsWith("Keep all other options from the validation command, including the options that skip tests.");
+	}
+
 	/**
 	 * Create a test AiAssistConfigModel with predefined versions.
 	 *

@@ -16,6 +16,7 @@
 package com.elasticpath.tools.smcupgrader.ai;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -127,6 +128,61 @@ class PlanDocumentTest {
 		plan.addStep(createStep("Step 2", "not started"));
 
 		assertThat(plan.getTotalSteps()).isEqualTo(2);
+	}
+
+	@Test
+	void testFindLaterStepsInTransition_stopsAtNextTransition() {
+		AiPlanStep compile1 = addVersionedStep("Compile", "8.6.x");
+		AiPlanStep test1 = addVersionedStep("Test", "8.6.x");
+		AiPlanStep compile2 = addVersionedStep("Compile", "8.7.x");
+		AiPlanStep test2 = addVersionedStep("Test", "8.7.x");
+
+		assertThat(plan.findLaterStepsInTransition(compile1)).containsExactly(test1);
+		assertThat(plan.findLaterStepsInTransition(test1)).isEmpty();
+		assertThat(plan.findLaterStepsInTransition(compile2)).containsExactly(test2);
+		assertThat(plan.findLaterStepsInTransition(test2)).isEmpty();
+	}
+
+	@Test
+	void testFindLaterStepsInTransition_blankVersionBelongsToSurroundingTransition() {
+		AiPlanStep leading = addVersionedStep("Leading custom", null);
+		AiPlanStep compile1 = addVersionedStep("Compile", "8.6.x");
+		AiPlanStep custom = addVersionedStep("Custom", " ");
+		AiPlanStep test1 = addVersionedStep("Test", "8.6.x");
+		AiPlanStep trailing = addVersionedStep("Trailing custom", null);
+		addVersionedStep("Compile", "8.7.x");
+
+		assertThat(plan.findLaterStepsInTransition(leading)).containsExactly(compile1, custom, test1, trailing);
+		assertThat(plan.findLaterStepsInTransition(compile1)).containsExactly(custom, test1, trailing);
+		assertThat(plan.findLaterStepsInTransition(custom)).containsExactly(test1, trailing);
+		assertThat(plan.findLaterStepsInTransition(trailing)).isEmpty();
+	}
+
+	@Test
+	void testFindLaterStepsInTransition_noVersions() {
+		AiPlanStep step1 = addVersionedStep("Step 1", null);
+		AiPlanStep step2 = addVersionedStep("Step 2", null);
+
+		assertThat(plan.findLaterStepsInTransition(step1)).containsExactly(step2);
+	}
+
+	@Test
+	void testFindLaterStepsInTransition_stepNotInPlan() {
+		addVersionedStep("Compile", "8.6.x");
+
+		assertThatThrownBy(() -> plan.findLaterStepsInTransition(createStep("Compile", "not started")))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("The step is not in the plan: Compile");
+	}
+
+	/**
+	 * Helper to add a step with a version to the plan.
+	 */
+	private AiPlanStep addVersionedStep(String title, String version) {
+		AiPlanStep step = createStep(title, "not started");
+		step.setVersion(version);
+		plan.addStep(step);
+		return step;
 	}
 
 	/**
