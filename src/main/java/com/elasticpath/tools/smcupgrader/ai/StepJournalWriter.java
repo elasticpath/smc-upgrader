@@ -53,12 +53,12 @@ public class StepJournalWriter {
 	 *
 	 * @param journalPath      the journal file path of the step, relative to the working directory
 	 * @param stepTitle        the step title
-	 * @param goal             the Goal text
-	 * @param evidence         the Evidence text
-	 * @param fileChangeGroups ordered map from group title to file change bullets; empty groups are not written
+	 * @param summary          the summary of the run, written as a paragraph under the run heading
+	 * @param fileChangeGroups ordered map from group title, written as a level 3 heading, to file change bullets; empty groups
+	 *                         are not written
 	 * @throws IOException if the journal cannot be read or written
 	 */
-	public void write(final String journalPath, final String stepTitle, final String goal, final String evidence,
+	public void write(final String journalPath, final String stepTitle, final String summary,
 			final Map<String, List<String>> fileChangeGroups) throws IOException {
 		final Path journal = workingDir.toPath().resolve(journalPath);
 		Files.createDirectories(journal.getParent());
@@ -71,13 +71,11 @@ public class StepJournalWriter {
 			section.append(existing.endsWith("\n") ? "\n" : "\n\n");
 		}
 		section.append("## Run ").append(LocalDateTime.now(clock).format(RUN_TIMESTAMP)).append("\n\n");
-		section.append("### Goal\n\n").append(goal).append("\n\n");
-		section.append("### Evidence\n\n").append(evidence).append("\n\n");
-		section.append("### Decisions and file changes\n\n");
+		section.append(summary).append("\n\n");
 		final StringBuilder groups = new StringBuilder();
 		fileChangeGroups.forEach((title, changes) -> {
 			if (!changes.isEmpty()) {
-				groups.append(groups.length() == 0 ? "" : "\n").append("#### ").append(title).append("\n\n");
+				groups.append(groups.length() == 0 ? "" : "\n").append("### ").append(title).append("\n\n");
 				changes.forEach(change -> groups.append("- ").append(change).append('\n'));
 			}
 		});

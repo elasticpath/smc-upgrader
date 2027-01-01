@@ -37,7 +37,7 @@ class RecipeJournalWriterTest {
 	}
 
 	@Test
-	void writesOneSubsectionForEachRecipeThatChangedFiles() throws IOException {
+	void writesOneHeadingForEachRecipeThatChangedFiles() throws IOException {
 		final RecipeReport report = new RecipeReport("8.7.x");
 		report.setSuccess(true);
 		report.addResult(new RecipeResult("8.7.x/rename-cache-bean.yml", 0, Arrays.asList("b/pom.xml", "a/Foo.java")));
@@ -49,17 +49,9 @@ class RecipeJournalWriterTest {
 				+ "\n"
 				+ "## Run 2026-11-06 14:32\n"
 				+ "\n"
-				+ "### Goal\n"
-				+ "\n"
-				+ "Apply the ast-grep upgrade recipes for 8.7.x and later versions.\n"
-				+ "\n"
-				+ "### Evidence\n"
-				+ "\n"
 				+ "Target version 8.7.x. 2 applicable recipe(s) ran. The recipes changed 2 file(s).\n"
 				+ "\n"
-				+ "### Decisions and file changes\n"
-				+ "\n"
-				+ "#### 8.7.x/rename-cache-bean.yml\n"
+				+ "### 8.7.x/rename-cache-bean.yml\n"
 				+ "\n"
 				+ "- `a/Foo.java`: rewritten by this recipe.\n"
 				+ "- `b/pom.xml`: rewritten by this recipe.\n");
@@ -76,8 +68,8 @@ class RecipeJournalWriterTest {
 
 		assertThat(readJournal())
 				.contains("The recipes changed 1 file(s).")
-				.endsWith("#### 8.7.x/a.yml\n\n- `pom.xml`: rewritten by this recipe.\n"
-						+ "\n#### 8.8.x/b.yml\n\n- `pom.xml`: rewritten by this recipe.\n");
+				.endsWith("### 8.7.x/a.yml\n\n- `pom.xml`: rewritten by this recipe.\n"
+						+ "\n### 8.8.x/b.yml\n\n- `pom.xml`: rewritten by this recipe.\n");
 	}
 
 	@Test
@@ -90,7 +82,7 @@ class RecipeJournalWriterTest {
 		assertThat(readJournal())
 				.contains("Target version 8.7.x. 1 applicable recipe(s) ran. Recipe `8.7.x/a.yml` failed with exit code 2. "
 						+ "The recipes changed 1 file(s).")
-				.endsWith("#### 8.7.x/a.yml\n\n- `pom.xml`: rewritten by this recipe.\n");
+				.endsWith("### 8.7.x/a.yml\n\n- `pom.xml`: rewritten by this recipe.\n");
 	}
 
 	@Test
@@ -101,21 +93,21 @@ class RecipeJournalWriterTest {
 		writer.write(JOURNAL_PATH, TITLE, report, null);
 
 		assertThat(readJournal())
-				.contains("### Evidence\n\nTarget version 8.7.x. ast-grep is not available on the PATH, so no recipes ran.\n")
-				.endsWith("### Decisions and file changes\n\nNo files changed.\n");
+				.contains("## Run 2026-11-06 14:32\n\nTarget version 8.7.x. ast-grep is not available on the PATH, so no recipes ran.\n")
+				.endsWith("so no recipes ran.\n\nNo files changed.\n");
 	}
 
 	@Test
-	void failureIsRecordedInEvidence() throws IOException {
+	void failureIsRecordedInSummary() throws IOException {
 		writer.write(JOURNAL_PATH, TITLE, new RecipeReport("8.7.x"), "ast-grep execution interrupted");
 
 		assertThat(readJournal())
-				.contains("### Evidence\n\nTarget version 8.7.x. The recipe step failed: ast-grep execution interrupted\n")
-				.endsWith("### Decisions and file changes\n\nNo files changed.\n");
+				.contains("## Run 2026-11-06 14:32\n\nTarget version 8.7.x. The recipe step failed: ast-grep execution interrupted\n")
+				.endsWith("interrupted\n\nNo files changed.\n");
 	}
 
 	@Test
-	void rerunAppendsRunWithRecipeSubsectionsAtSameLevel() throws IOException {
+	void rerunAppendsRunWithRecipeHeadingsAtSameLevel() throws IOException {
 		final RecipeReport report = new RecipeReport("8.7.x");
 		report.addResult(new RecipeResult("8.7.x/a.yml", 0, Collections.singletonList("pom.xml")));
 		writer.write(JOURNAL_PATH, TITLE, report, null);
@@ -124,8 +116,8 @@ class RecipeJournalWriterTest {
 		writer.write(JOURNAL_PATH, TITLE, report, null);
 
 		assertThat(readJournal().substring(before.length()))
-				.startsWith("\n## Run 2026-11-06 14:32\n\n### Goal\n")
-				.endsWith("### Decisions and file changes\n\n#### 8.7.x/a.yml\n\n- `pom.xml`: rewritten by this recipe.\n");
+				.startsWith("\n## Run 2026-11-06 14:32\n\nTarget version 8.7.x.")
+				.endsWith("The recipes changed 1 file(s).\n\n### 8.7.x/a.yml\n\n- `pom.xml`: rewritten by this recipe.\n");
 	}
 
 	private String readJournal() throws IOException {

@@ -300,13 +300,45 @@ The file name comes from the plan at the time of the run. After a step runs, if 
 
 If you consume the latest patches again later on the same version, the new plan uses the same subfolder, for example `8.7.x-to-8.7.x`. A step with the same position and title as before adds its runs to the existing file. Use the date and time in each `## Run` heading to tell the runs apart.
 
-A run of an LLM step records the goal, the facts in the code that support each change, and the assumptions that a reviewer must check. It also records each decision with the rejected alternatives, each changed file with the reason, and open items for human review. Each run uses the same level 3 subsection headings: Goal, Evidence, Assumptions, Decisions and file changes, and Open items for human review. If a step leaves no open items, that subsection says "None".
+A run of an LLM step has one level 3 heading for each problem, with the problem number and a short title. The problems are in the order that the LLM found them. Under each heading, the bullets are in this order:
 
-Under each heading, the LLM writes one numbered bullet per problem, in the order it found the problems. For each problem, it records the module, the exact error, the platform file it compared, the fix, and the rejected alternatives. The LLM adds each entry under the matching heading after it makes the change. It never rewrites or shortens an entry, so a long step can produce a long run.
+- Module: the module that has the problem.
+- Evidence: the exact error with file and line, and the platform file that the LLM compared.
+- Assumptions: the assumptions that a reviewer must check. If there are none, this bullet is not present.
+- Decisions and file changes: the fix and the rejected alternatives.
+- Open items for human review: the items that a person must act on. If there are none, this bullet is not present.
 
-A run of the Git merge step has the Goal, Evidence, and Decisions and file changes headings. Under Decisions and file changes, the files are in one level 4 subsection for each phase of the step, in this order: Git merge, Deterministic conflict resolution, and Outdated platform files. Each subsection lists the files that its phase changed, with the reason. For example, if a file had no local changes, the merge replaces it with the upstream version. If local and upstream changes overlap, Git adds conflict markers to the file. A file that the merge left in conflict and that a later phase resolved appears in both subsections. If a phase changed no files, its subsection is not written. On a large upgrade, a run of this step can list thousands of files.
+For example:
 
-A run of the ast-grep recipe step has the same headings. The Evidence gives the target version, the number of applicable recipes, each failed recipe with its exit code, and the number of changed files. If no recipes ran, for example because ast-grep is not on the PATH, the Evidence gives the reason. Under Decisions and file changes, there is one level 4 subsection for each recipe that changed files, in the order that the recipes ran. The subsection title is the recipe path relative to `upgrade/recipes`, for example `8.7.x/rename-cache-bean.yml`. If two recipes change the same file, the file appears under both recipes. If you run the step again with `E`, the new run lists only the files that each recipe changed in that run.
+```
+# Resolve all compilation issues
+
+## Run 2027-01-01 08:00
+
+### Problem 1: Renamed class in ext-openjpa.xml
+
+- Module: ext-core
+- Evidence: `ext-openjpa.xml:26` names `JpaAdaptorOfSkuOptionValueImpl`. The 8.6.x upgrade notes say that this class is now `ProductSkuOptionValueImpl`.
+- Assumptions: OpenJPA reads this list at run time, so an old name can cause a failure at startup.
+- Decisions and file changes: No change yet, because the task is compile errors. Rejected: an edit outside that scope.
+- Open items for human review: Decide whether to rename the class in `ext-openjpa.xml:26`.
+
+### Problem 2: toPlainString() compile errors in address classes
+
+- Module: ep-core
+- Evidence: `CustomerAddressImpl.java:[27,7] error: CustomerAddressImpl is not abstract and does not override abstract method toPlainString() in Address`. Compared with `Address.java` in the 8.6.x release branch, which does not have this method.
+- Decisions and file changes: Removed the `toPlainString()` declaration from `Address.java`. Rejected: restore the implementation in `AbstractAddressImpl`, because the platform removed the method.
+```
+
+The LLM adds each problem after it makes the change or decides not to make one. If a step stops early, the journal has the problems that the LLM dealt with before the stop. The LLM never rewrites or shortens an entry, so a long step can produce a long run. If a run finds no problems, it says "No problems found."
+
+A run of the Git merge step starts with a summary: the current version, the target branch and commit, and the number of merged, conflicted and changed files. If the step failed, the summary gives the error. After the summary, there is one level 3 heading for each phase that changed files, in this order: Git merge, Deterministic conflict resolution, and Outdated platform files. Under each heading, the bullets list the files that the phase changed, with the reason. For example, if a file had no local changes, the merge replaces it with the upstream version. If local and upstream changes overlap, Git adds conflict markers to the file. A file that the merge left in conflict and that a later phase resolved appears under both headings. On a large upgrade, a run of this step can list thousands of files.
+
+A run of the ast-grep recipe step has the same structure. The summary gives the target version, the number of applicable recipes, each failed recipe with its exit code, and the number of changed files. If the step failed, or if no recipes ran, for example because ast-grep is not on the PATH, the summary gives the reason. After the summary, there is one level 3 heading for each recipe that changed files, in the order that the recipes ran. The heading is the recipe path relative to `upgrade/recipes`, for example `8.7.x/rename-cache-bean.yml`. If two recipes change the same file, the file appears under both recipes. If you run the step again with `E`, the new run lists only the files that each recipe changed in that run.
+
+If a run of the Git merge step or the ast-grep recipe step changed no files, the summary is followed by "No files changed."
+
+Runs from earlier versions of smc-upgrader keep their old format, with headings such as Goal and Evidence. If you run an old step again, the new run is added after them in the new format, so one file can have both formats.
 
 When you mark a step complete, the tool commits the step's journal file with that step's code changes. Read the journal file of each step with the diff of its commit. Git merges, conflict resolution and ast-grep recipes never change the journal files.
 
