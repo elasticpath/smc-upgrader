@@ -72,7 +72,7 @@ public final class MarkdownWriter {
 		// Footer
 		markdown.append("---\n\n");
 		markdown.append("## Notes\n\n");
-		markdown.append("Customers can edit this plan to add custom steps or modify existing ones. ");
+		markdown.append("You can edit this plan to add custom steps or modify existing ones. ");
 		markdown.append("Each step will be executed in sequence when running `smc-upgrader --ai:continue`.\n\n");
 		markdown.append("Steps progress through three states: `not started` -> `in progress` -> `complete`.\n\n");
 

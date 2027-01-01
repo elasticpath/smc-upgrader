@@ -181,7 +181,7 @@ If this prints a list of branches and tags, setup is complete. If it fails, see 
 
 AI Assist Mode uses a CLI-based LLM to guide you through the full upgrade. It can be used for version upgrades or to consume all the latest patches for your current version.
 
-> **Important:** AI Assist Mode is not a fully automated process. Experienced developers must actively guide the LLM throughout the upgrade and carefully review all changes it makes. LLMs can make mistakes -- for example, it may replace important customer customizations with standard platform functionality rather than correctly merging the two. Do not treat any AI-generated change as correct without review.
+> **Important:** AI Assist Mode is not a fully automated process. Experienced developers must actively guide the LLM throughout the upgrade and carefully review all changes it makes. LLMs can make mistakes -- for example, it may replace your important customizations with standard platform functionality rather than correctly merging the two. Do not treat any AI-generated change as correct without review.
 >
 > AI Assist Mode works best when the codebase has extensive automated regression tests that cover all custom functionality. These tests are the primary mechanism for detecting mistakes. If comprehensive test coverage is not present, AI Assist Mode may not be able to complete the upgrade successfully, and manual review effort will increase significantly.
 >
