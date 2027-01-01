@@ -291,7 +291,7 @@ class MarkdownParserTest {
 				+ "Use that as your primary reference for what changed. "
 				+ "Make sure to follow coding best practices: "
 				+ "https://documentation.elasticpath.com/commerce/docs/core/development/code-best-practices.html. "
-				+ "Avoid removing intentional customizations in the customer's source code that affect functionality. "
+				+ "Avoid removing intentional customizations in our source code that affect functionality. "
 				+ "The validation command is expected to take around 20 minutes to execute. "
 				+ "When running Maven builds to verify changes, always add -DskipAllTests to skip tests and static analysis. "
 				+ "Filter the build output using the following regular expression to periodically report on build progress: "

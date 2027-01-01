@@ -569,6 +569,19 @@ class AiPlanGeneratorTest {
 	}
 
 	@Test
+	void testExpandStepsForVersions_promptsDoNotReferToCustomer() throws IOException {
+		// Customers run this tool themselves, so prompts must speak as the team that owns the code base.
+		List<AiPlanStep> steps = expandRealConfigSteps("8.0.x", "8.8.x");
+
+		assertThat(steps).isNotEmpty();
+		for (AiPlanStep step : steps) {
+			if (step.getPrompt() != null) {
+				assertThat(step.getPrompt()).as("prompt of step '%s'", step.getTitle()).doesNotContainIgnoringCase("customer");
+			}
+		}
+	}
+
+	@Test
 	void testGeneratedPlan_everyLlmPromptSurvivesWriteAndReparse() throws IOException {
 		// A prompt line matching a metadata pattern drops the whole paragraph on reparse, with no error.
 		List<AiPlanStep> steps = expandRealConfigSteps("8.0.x", "8.8.x");
