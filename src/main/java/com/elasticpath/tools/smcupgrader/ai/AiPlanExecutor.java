@@ -24,6 +24,7 @@ import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
+import java.util.stream.Collectors;
 
 import org.eclipse.jgit.lib.Repository;
 import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
@@ -50,6 +51,13 @@ import com.elasticpath.tools.smcupgrader.ai.config.ToolTypeEnum;
  */
 public class AiPlanExecutor {
 	private static final Logger LOGGER = LoggerFactory.getLogger(AiPlanExecutor.class);
+
+	private static final String SCOPE_INSTRUCTION_FORMAT = "Work only on this step: \"%s\". Anything needed to follow the "
+			+ "instructions above or to make this step's validation command succeed is part of this step, even if a later step "
+			+ "covers similar work. When this step is complete, stop and report the result to the operator. Do not run builds or "
+			+ "tests that this step does not require, and do not look for more problems to fix.";
+
+	private static final String LATER_STEPS_FORMAT = " Later steps cover the following work, so do not start it now: %s.";
 
 	private static final String JOURNAL_INSTRUCTION_FORMAT = "Keep an upgrade log for code reviewers in the file %1$s in the "
 			+ "current directory. If the file does not exist, create it and its parent folders, and start it with the heading "
@@ -202,7 +210,7 @@ public class AiPlanExecutor {
 			switch (choice.toUpperCase()) {
 				case "E":
 					// Execute the step
-					stepCompleted = executeStepByToolType(nextStep, journalPath, skipPermissions);
+					stepCompleted = executeStepByToolType(plan, nextStep, journalPath, skipPermissions);
 					break;
 
 				case "V":
@@ -233,7 +241,7 @@ public class AiPlanExecutor {
 			}
 		} else {
 			// Execute directly without menu
-			stepCompleted = executeStepByToolType(nextStep, journalPath, skipPermissions);
+			stepCompleted = executeStepByToolType(plan, nextStep, journalPath, skipPermissions);
 		}
 
 		// If step didn't auto-complete and commitAllChanges is true, ask the user
@@ -422,14 +430,15 @@ public class AiPlanExecutor {
 	/**
 	 * Execute a step based on its tool type.
 	 *
+	 * @param plan            the plan that contains the step
 	 * @param step            the step to execute
 	 * @param journalPath     the journal file path of the step, relative to the working directory
 	 * @param skipPermissions whether to skip permission prompts for the CLI LLM
 	 * @return true if the step was completed successfully
 	 * @throws IOException if an error occurs
 	 */
-	private boolean executeStepByToolType(final AiPlanStep step, final String journalPath, final boolean skipPermissions)
-			throws IOException {
+	private boolean executeStepByToolType(final PlanDocument plan, final AiPlanStep step, final String journalPath,
+			final boolean skipPermissions) throws IOException {
 		ToolTypeEnum toolType = step.getTool();
 		if (toolType == null) {
 			LOGGER.error("No tool specified for step: {}", step.getTitle());
@@ -440,7 +449,7 @@ public class AiPlanExecutor {
 			case SMC_UPGRADER:
 				return executeSmcUpgraderStep(step, journalPath);
 			case LLM:
-				return executeLlmStep(step, journalPath, skipPermissions);
+				return executeLlmStep(plan, step, journalPath, skipPermissions);
 			case VALIDATION_ONLY:
 				return executeValidationOnlyStep(step);
 			case AST_GREP:
@@ -641,13 +650,15 @@ public class AiPlanExecutor {
 	/**
 	 * Execute an LLM step.
 	 *
+	 * @param plan the plan that contains the step
 	 * @param step the step to execute
 	 * @param journalPath the journal file path of the step, relative to the working directory
 	 * @param skipPermissions indicates if the CLI LLM should be executed with the skip permissions parameter
 	 * @return false (LLM steps are never auto-completed, even on success)
 	 * @throws IOException if an error occurs
 	 */
-	private boolean executeLlmStep(final AiPlanStep step, final String journalPath, final boolean skipPermissions) throws IOException {
+	private boolean executeLlmStep(final PlanDocument plan, final AiPlanStep step, final String journalPath,
+			final boolean skipPermissions) throws IOException {
 		LOGGER.info("This step requires assistance from the configured CLI LLM.");
 		LOGGER.info("");
 
@@ -658,6 +669,7 @@ public class AiPlanExecutor {
 			if (step.hasValidationCommand()) {
 				fullPrompt += "\n\nValidation command: " + step.getValidationCommand();
 			}
+			fullPrompt += "\n\n" + buildScopeInstruction(plan, step);
 			fullPrompt += "\n\n" + buildJournalInstruction(journalPath, step.getTitle());
 
 			CliLlmInvoker llmInvoker = createCliLlmInvoker(skipPermissions);
@@ -675,6 +687,25 @@ public class AiPlanExecutor {
 		}
 
 		return false;
+	}
+
+	/**
+	 * Build the instruction that limits the LLM to the current step and names the work of the later steps in the same
+	 * version transition.
+	 *
+	 * @param plan the plan that contains the step
+	 * @param step the step to execute
+	 * @return the scope instruction
+	 */
+	String buildScopeInstruction(final PlanDocument plan, final AiPlanStep step) {
+		String instruction = String.format(SCOPE_INSTRUCTION_FORMAT, step.getTitle());
+		List<AiPlanStep> laterSteps = plan.findLaterStepsInTransition(step);
+		if (!laterSteps.isEmpty()) {
+			instruction += String.format(LATER_STEPS_FORMAT, laterSteps.stream()
+					.map(laterStep -> "\"" + laterStep.getTitle() + "\"")
+					.collect(Collectors.joining("; ")));
+		}
+		return instruction;
 	}
 
 	/**
